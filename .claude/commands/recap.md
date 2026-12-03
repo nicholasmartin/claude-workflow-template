@@ -1,6 +1,6 @@
 ---
-description: Explain what we just built in plain English, at a 15-year-old reading level
-argument-hint: [optional scope — "this session", "this branch", an issue number, or a file/area]
+description: Explain the work in plain English at a 15-year-old reading level - "explain in plain English", "explain it simply", "what did we build", "what did we just do", "what does this mean". Read-only
+argument-hint: "[optional scope: this session, this branch, an issue number, or a file or area]"
 ---
 
 # Recap: Plain-English Explainer
