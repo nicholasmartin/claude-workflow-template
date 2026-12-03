@@ -248,6 +248,16 @@ Before creating any issue, always run these checks:
 
    If an existing issue covers the same work, update it instead of creating a new one.
 
+   **`create-issue.sh` enforces this step.** Before creating, it runs
+   `board-drift.mjs dupes --title "..."`, which compares the title with every
+   open issue and every issue closed in the last 60 days. A strong match
+   (near-identical title) stops the script with exit code 3 and lists the
+   candidates; weaker matches print as a note. Rerun with `--force-new` only
+   when the work is genuinely new, usually with `--related N` (adds
+   "Related: #N" to the body). Work that ships under a new number is the main
+   way old issues stay open. If the check itself fails (a `gh` outage), it
+   warns and creates anyway.
+
 2. **Find the parent epic.** If the work belongs to a phase or epic, query its sub-issues to confirm the issue doesn't already exist there:
    ```bash
    . .claude/project.env && gh api graphql -f owner="$OWNER" -f name="$REPO_NAME" -f query='query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { issue(number: EPIC_NUM) { subIssues(first: 50) { nodes { number title } } } } }' --jq '.data.repository.issue.subIssues.nodes[]'
@@ -270,6 +280,10 @@ Rules the script enforces (and that still apply if an issue is ever created manu
 3. Priority is always set — on the board field only (`--priority`); there are no priority labels
 4. Every issue with a Phase field must be linked to its epic (`--parent`)
 5. Board moves later use `./.claude/scripts/move-issue.sh <number> <status>`
+6. No near-duplicate title (the guard above; `--force-new` overrides)
+
+If the board's "Auto-add" workflow already added the issue, the script finds
+the existing item instead of failing.
 
 ### Field IDs Reference
 
@@ -381,7 +395,7 @@ Each slash command interacts with GitHub in specific ways:
 ### /merge
 
 - **Reads:** current branch state; the issue(s) the branch implements (plan file or ask)
-- **Guards:** refuses on the default branch; requires a clean tree; **branch-protection guard** — `gh api repos/<o>/<r>/branches/<default> --jq .protected` (read-access-safe, reflects rulesets; fail-safe: API failure = assume protected) → protected repos are redirected to `/pr` before anything mutates
+- **Guards:** refuses on the default branch; requires a clean tree; **branch-protection guard** — `.claude/scripts/main-push-guard.sh <default>`: passes when the branch is unprotected or protected only by rulesets the current user can always bypass (`current_user_can_bypass == "always"`, e.g. a CI ruleset with an admin bypass, which binds apps and bots); classic protection, a non-bypassable ruleset, or any API failure stops → redirected to `/pr` before anything mutates
 - **Does:** `ExitWorktree (keep)` if needed, serialized `git merge --no-ff` onto the local default branch: the local ship ending. **Never pushes:** the work is tested locally and the user pushes the default branch when ready
 - **Updates:** ticks the AC the branch meets, then `close-issue.sh <N> <merge-sha>` (section 5, the closing rule): landing comment, sub-issue sweep, parent close when all subs are closed + DoD ticked, board → Done, claim release; open `type:ops` sub-issues correctly keep the parent open; issues with the close-after-push label stay open until the push. The parents and epics it lists are offered to the user (DoD shown first)
 - **Never:** auto-resolves conflicts, force-pushes, or deletes branches/worktrees without an explicit yes (default: keep — `/continue` GCs later)

@@ -49,19 +49,20 @@ Check, in order:
 branch would refuse the later push, so landing there locally is a dead end.
 
 ```bash
-PROTECTED=$(gh api "repos/$REPO/branches/$DEFAULT_BRANCH" --jq .protected) || PROTECTED=true
+bash .claude/scripts/main-push-guard.sh "$DEFAULT_BRANCH"
 ```
 
-If `PROTECTED` is `true`, STOP with:
+If it exits non-zero, STOP with:
 
 > The default branch (`$DEFAULT_BRANCH`) is protected — this repo lands work
 > via pull requests. Run `/pr` instead.
 
-Fail-safe: if the API call fails (offline, auth), assume protected and STOP
-the same way — landing locally on a repo you can't verify is the risky path.
-(This uses the branch object's `protected` boolean, which needs only read
-access and reflects rulesets as well — NOT the admin-gated `/protection`
-endpoint.)
+It passes when the branch is unprotected, or protected only by rulesets the
+current user can always bypass (`current_user_can_bypass == "always"`, e.g. a
+CI ruleset with an admin bypass): those bind apps and bots, not the admin who
+lands and pushes. Classic branch protection, a ruleset you cannot bypass, or
+any API failure stops it (fail-safe: landing locally on a repo you can't
+verify is the risky path).
 
 ## Step 3: Exit the worktree (if inside one)
 

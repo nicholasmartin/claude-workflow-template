@@ -533,6 +533,7 @@ After creating the Plan:
        --phase "Phase N" --priority High --status Ready \
        --parent <phase-epic-number>   # omit if no epic applies
      ```
+   - **Exit code 3 = the duplicate guard fired:** an open (or recently closed) issue has a near-identical title. Read the listed issue. If it covers this work, comment the plan link on it and use it instead. Rerun with `--force-new --related <N>` only when the work is genuinely new.
    - If the feature belongs to a phase but no Phase Epic exists yet, ask the user if they want to create one
 
 2. **Create task sub-issues (for larger features):**
