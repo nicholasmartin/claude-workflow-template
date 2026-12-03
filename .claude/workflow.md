@@ -364,6 +364,12 @@ Each slash command interacts with GitHub in specific ways:
 - **Reads:** Project board state, open/closed issues, git log + `git worktree list` (auto-gathered via `.claude/scripts/board-state.sh` inline bash)
 - **Purpose:** Progress report across all phases, including session-claim ownership (report-only — see section 10)
 
+### /recap
+
+- **Reads:** git log, working tree status, the branch diff, the issue when the work is tied to one, and the conversation itself (the WHY usually lives there, not in the diff)
+- **Purpose:** Explain the work just done in plain English at a 15-year-old reading level — problem, what got built, what was tricky, what is still open, what is next. No file paths, no function names, no code blocks. Read-only: it never edits, commits, or touches the board, and a compressed output style active in the session does not apply to its output
+- **Does not interact with GitHub beyond reading** an issue for context
+
 ### /create-prd
 
 - **Creates:** PRD file in `.claude/` directory

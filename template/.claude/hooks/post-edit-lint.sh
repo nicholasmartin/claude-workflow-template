@@ -28,7 +28,16 @@ case "$FILE" in
     ;;
   *.ts|*.tsx|*.js|*.jsx)
     if has_node_tool eslint; then
-      if ! ERR="$(cd "$PROJECT_DIR" && npx --no-install eslint --cache "$FILE" 2>&1)"; then
+      # ESLint v9 flat config resolves from cwd upward; in a monorepo the
+      # config lives per package, so run from the nearest ancestor of the
+      # file that has an eslint.config.* (silent skip when none exists).
+      LINT_DIR="$(dirname "$FILE")"
+      while [ "$LINT_DIR" != "/" ] && [ ! -e "$LINT_DIR/eslint.config.js" ] \
+            && [ ! -e "$LINT_DIR/eslint.config.mjs" ] && [ ! -e "$LINT_DIR/eslint.config.cjs" ]; do
+        LINT_DIR="$(dirname "$LINT_DIR")"
+      done
+      [ "$LINT_DIR" != "/" ] || exit 0
+      if ! ERR="$(cd "$LINT_DIR" && npx --no-install eslint --cache "$FILE" 2>&1)"; then
         { printf 'ESLint reported problems in %s:\n' "$FILE"
           printf '%s\n' "$ERR" | head -10; } >&2
         exit 2
