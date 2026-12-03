@@ -385,11 +385,13 @@ Each slash command interacts with GitHub in specific ways:
 
 - **Reads:** Issue body if a number was given, plus directly implicated files only
 - **Creates:** Minimal plan file `.agents/plans/hotfix-<slug>.md` (≤40 lines) — no board writes
+- **Same as `/hotfix --plan`;** kept as a separate file because `/dispatch` (Level 7) routes to it
 
 ### /plan-bug
 
 - **Reads:** Issue body + comments, referenced logs/traces, implicated code paths
 - **Creates:** Minimal plan file `.agents/plans/bug-<issue>-<slug>.md` (≤80 lines) with a failing-test-first task order — no board writes
+- **Same as `/bug --plan`;** kept as a separate file because `/dispatch` (Level 7) routes to it
 
 ### /commit
 
@@ -430,6 +432,7 @@ Each slash command interacts with GitHub in specific ways:
 
 - **Reads:** Project board state, open/closed issues, git log + `git worktree list` (auto-gathered via `.claude/scripts/board-state.sh` inline bash)
 - **Purpose:** Progress report across all phases, including session-claim ownership (report-only — see section 10)
+- **Same view as `/continue status`**; keep the two in step
 
 ### /prime
 

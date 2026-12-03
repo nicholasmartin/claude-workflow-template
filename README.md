@@ -72,9 +72,10 @@ A comprehensive Claude Code plugin collection from an Anthropic hackathon winner
 | `/plan-feature` | Create a detailed implementation plan and GitHub issue from a feature request |
 | `/execute` | Implement a plan step by step with pre-flight checks and deviation rules |
 | `/commit` | Smart commit with placeholder scanning, AI context tracking, and issue updates |
+| `/ship` | Commit, land on the local default branch, run the project's post-merge steps, clean up, report (manual only; never pushes) |
 | `/merge` | Land a feature branch on the default branch locally (ship step; protection-guarded) |
 | `/pr` | Push the branch and open a pull request — never merges (ship step; board → In Review) |
-| `/continue` | Resume a session by scanning board state and suggesting next tasks |
+| `/continue` | Resume a session by scanning board state and suggesting next tasks (`/continue status` for a progress report) |
 | `/status` | Progress review across all phases |
 | `/create-prd` | Generate a Product Requirements Document |
 | `/create-rules` | Analyze codebase and generate CLAUDE.md |
@@ -237,13 +238,18 @@ Then add to your `package.json`:
 │   ├── execute.md         # Plan executor with deviation rules
 │   ├── init-project.md    # Project bootstrapper with prerequisites
 │   ├── plan-feature.md    # 5-phase feature planner
-│   ├── prime.md           # Context loader
+│   ├── prime.md           # Context loader (read-only, short)
+│   ├── ship.md            # Commit + land + clean up in one go
 │   └── status.md          # Progress reviewer
 ├── skills/
 │   └── workflow/
 │       └── SKILL.md       # Workflow modification with impact analysis
 ├── docs/                  # On-demand reference docs (you create these)
 ├── rules/                 # Path-scoped rules (you create these)
+├── hooks/
+│   └── git-guard.py       # Blocks secrets in commits and unsafe pushes
+├── scripts/               # Board plumbing (create-issue, move-issue, close-issue, ...)
+├── project.env            # Repo, board and field ids, branch and closing settings
 ├── CLAUDE-template.md     # Template for CLAUDE.md generation
 └── workflow.md            # Project management source of truth
 .agents/
@@ -261,5 +267,7 @@ Then add to your `package.json`:
 | [Claude Code](https://claude.ai/code) | CLI for Claude | `npm i -g @anthropic-ai/claude-code` | same | same |
 | [git](https://git-scm.com/) | Version control | `brew install git` | `winget install Git.Git` | `sudo apt install git` |
 | [GitHub CLI](https://cli.github.com/) (`gh`) | Issues, project board, labels | `brew install gh` | `winget install GitHub.cli` | [install guide](https://github.com/cli/cli/blob/trunk/docs/install_linux.md) |
+| [Node.js](https://nodejs.org/) 18+ | Board scripts (close sweep, duplicate guard); no packages | `brew install node` | `winget install OpenJS.NodeJS.LTS` | `nvm install --lts` |
+| [Python 3](https://www.python.org/) | The git-guard hook; standard library only | `brew install python` | `winget install Python.Python.3.12` | `sudo apt install python3` |
 
 After installing, run `gh auth login` to authenticate.

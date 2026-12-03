@@ -25,6 +25,8 @@ These must be installed for the workflow to function:
 |------|---------------|---------|-----------------|-------------------|-----------------|
 | **git** | `git --version` | Version control, all commands | `brew install git` | `winget install Git.Git` | `sudo apt install git` |
 | **GitHub CLI** | `gh --version` | Issue tracking, project board, labels | `brew install gh` | `winget install GitHub.cli` | See https://github.com/cli/cli/blob/trunk/docs/install_linux.md |
+| **Node.js** (18+) | `node --version` | The board scripts with JSON logic: `close-issue.mjs`, `board-drift.mjs` (duplicate guard), `board-state.sh --summary`. No packages, no `npm install` | `brew install node` | `winget install OpenJS.NodeJS.LTS` | `nvm install --lts` |
+| **Python 3** | `python3 --version` | The `git-guard.py` hook (secret scan before commit, push rules). Standard library only | `brew install python` | `winget install Python.Python.3.12` | `sudo apt install python3` |
 
 ### Required Configuration
 
@@ -42,7 +44,6 @@ These are not required by the workflow itself but are commonly needed during dev
 
 | Tool | Check Command | Purpose | Install (macOS) | Install (Windows) | Install (Linux) |
 |------|---------------|---------|-----------------|-------------------|-----------------|
-| **Node.js** | `node --version` | JS/TS projects | `brew install node` | `winget install OpenJS.NodeJS.LTS` | `nvm install --lts` |
 | **npm** | `npm --version` | Package management | (comes with Node) | (comes with Node) | (comes with Node) |
 | **Supabase CLI** | `supabase --version` | Supabase migrations & types | `brew install supabase/tap/supabase` | `npm install -g supabase` | `npm install -g supabase` |
 | **Docker** | `docker --version` | Local database, containers | `brew install --cask docker` | `winget install Docker.DockerDesktop` | See https://docs.docker.com/engine/install/ |
@@ -64,6 +65,8 @@ echo "Platform: $PLATFORM (package manager: $PKG_MGR)"
 echo "=== Required Tools ==="
 git --version 2>/dev/null && echo "  git: OK" || echo "  git: MISSING"
 gh --version 2>/dev/null | head -1 && echo "  gh: OK" || echo "  gh: MISSING"
+node --version 2>/dev/null && echo "  node: OK" || echo "  node: MISSING"
+python3 --version 2>/dev/null && echo "  python3: OK" || echo "  python3: MISSING"
 
 # Required configuration
 echo "=== Required Configuration ==="
@@ -73,7 +76,6 @@ git remote get-url origin 2>/dev/null && echo "  Git remote: OK" || echo "  Git 
 
 # Optional tools
 echo "=== Optional Tools ==="
-node --version 2>/dev/null && echo "  node: OK" || echo "  node: not installed"
 npm --version 2>/dev/null && echo "  npm: OK" || echo "  npm: not installed"
 supabase --version 2>/dev/null && echo "  supabase: OK" || echo "  supabase: not installed"
 docker --version 2>/dev/null && echo "  docker: OK" || echo "  docker: not installed"

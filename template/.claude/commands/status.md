@@ -4,6 +4,8 @@ description: "Review project progress from GitHub project board and milestones"
 
 # Status: Project Progress Review
 
+> `/continue status` gives the same view (plus the unpushed count) from the command people already use to resume. Keep the two reports in step.
+
 ## Objective
 
 Review current project state from the GitHub project board and open issues.

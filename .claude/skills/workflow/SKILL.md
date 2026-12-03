@@ -172,5 +172,6 @@ After implementing:
 - **Never change the sub-issue AC model in one place only** — the plan's TASK SUB-ISSUES mapping table, sub-issues as acceptance-criteria carriers, the parent's thin Definition of Done, the `type:ops` operator convention, and the widened "In Review = done, not landed" status span `plan-feature.md`, `execute*.md`, `commit.md`, `merge.md`, `continue.md`, AND workflow.md §2/§3/§4/§5 together; a change to any one must update the rest
 - **Never change the closing rule in one place only.** It lives in `close-issue.mjs` and workflow.md §5 (The closing rule); `commit.md`, `merge.md`, `ship.md`, `continue.md`, the executor commands and the generated CLAUDE.md Issue Tracking section only point at it
 - **Never put `#` in an unquoted frontmatter value** (YAML reads it as a comment and cuts the text) and quote values starting with `[`; see workflow.md §13
+- **Never change a plan-first procedure in one place only:** `bug.md` "Plan first" and `plan-bug.md`, `hotfix.md` "Plan first" and `plan-hotfix.md`, and `continue.md` Step 3b and `status.md` carry the same procedure twice
 - **Test command syntax** by reading the updated command file and verifying `gh` commands reference valid field/option IDs
 - **Note UI-only changes** clearly, since views and automations can't be configured via API

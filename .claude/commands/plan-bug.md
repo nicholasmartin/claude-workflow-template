@@ -7,6 +7,8 @@ argument-hint: "[issue-number]"
 
 > Repo and board values (`$REPO`, `$OWNER`, `$REPO_NAME`, `$PROJECT_NUMBER`) come from `.claude/project.env`: start each shell call that uses them with `. .claude/project.env &&`.
 
+> Same procedure as `/bug --plan` (the "Plan first" section of `bug.md`). It stays a command of its own because the Level 7 `/dispatch` plan routes `type:bug` issues to this file. Change one, change the other.
+
 ## Target
 
 Issue: $ARGUMENTS
