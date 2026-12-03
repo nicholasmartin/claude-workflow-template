@@ -12,6 +12,7 @@ const DEFAULTS = {
   REPO_NAME: "{{REPO_NAME}}",
   PROJECT_NUMBER: "{{PROJECT_NUMBER}}",
   PROJECT_ID: "{{PROJECT_ID}}",
+  CLOSE_AFTER_PUSH_LABEL: "",
 };
 
 export function parseEnv(text) {

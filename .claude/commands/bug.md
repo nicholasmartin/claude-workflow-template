@@ -21,7 +21,7 @@ The issue is the repro source — read all of it, including discussion:
 
 Extract from the issue: the observed behavior, the expected behavior, repro steps if given, and any logs/stack traces in the body or comments.
 
-**Never close issues or move them to Done here — only `/commit` closes issues.**
+**Never close issues or move them to Done here.** Issues close when the work lands on the default branch (`/merge`, `/ship`, `/commit` on it) through `close-issue.sh`; issues with the close-after-push label wait for the push.
 
 ## Step 1: Reproduce first (the contract of this command)
 
@@ -50,5 +50,5 @@ Make the smallest change that turns the repro green. Deviation rules:
 
 - Check off any acceptance criteria in the issue body that the fix satisfies (`gh issue edit <NUMBER> --repo "$REPO" --body "<updated body>"`)
 - Comment the repro + fix summary: what reproduced it, root cause (file:line), what changed, proof it's dead
-- **Leave the issue OPEN** — only `/commit` closes issues.
+- **Leave the issue OPEN.** It closes when the fix lands on the default branch.
 - Hand off to `/commit` with a `fix:` tag.

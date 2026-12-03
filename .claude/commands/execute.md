@@ -166,7 +166,7 @@ Update the related GitHub issue(s):
 - **Sub-issues first:** confirm every implementation sub-issue reached In Review with its AC checked (step 3d) — sweep any that slipped through. List `type:ops` sub-issues as outstanding operator work.
 - **Feature issue:** check off its thin Definition of Done boxes now satisfied (`gh issue edit <NUMBER> --repo "$REPO" --body "<updated body>"`); on a small feature without sub-issues, check off its full AC instead.
 - Comment with a summary: `gh issue comment <NUMBER> --repo "$REPO" --body "Implementation complete via /execute. Files changed: ... Commit pending."`
-- **Never close anything or move anything to Done here** (CLAUDE.md rule): the feature issue stays In Progress, completed sub-issues sit at In Review, and closing happens at ship time — `/commit` on the default branch, or `/merge` / `/pr` + `/continue` for branch work.
+- **Never close anything or move anything to Done here** (CLAUDE.md rule): the feature issue stays In Progress, completed sub-issues sit at In Review, and closing happens when the work lands on the default branch (`/ship`, `/merge`, `/commit` on it, or `/pr` + `/continue` for branch work), through `close-issue.sh`.
 
 ### Ready for Commit
 

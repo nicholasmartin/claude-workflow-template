@@ -12,6 +12,7 @@ const DEFAULTS = {
   REPO_NAME: "claude-workflow-template",
   PROJECT_NUMBER: "18",
   PROJECT_ID: "PVT_kwHOAC3aXM4BdVs6",
+  CLOSE_AFTER_PUSH_LABEL: "",
 };
 
 export function parseEnv(text) {

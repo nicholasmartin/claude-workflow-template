@@ -29,8 +29,7 @@ If the argument is (or references) an existing GitHub issue:
 
 If no issue exists, skip this step entirely; **do not create one** — issue ceremony is exactly what a hotfix sheds.
 
-**Never close issues or move them to Done here — closing happens at the ship
-step (`/commit` on the default branch, `/merge`, or a merged PR).**
+**Never close issues or move them to Done here.** Issues close when the work lands on the default branch (`/merge`, `/ship`, `/commit` on it) through `close-issue.sh`; issues with the close-after-push label wait for the push.
 
 ## Step 1: Diagnose fast
 
@@ -51,4 +50,4 @@ Apply the fix. Then demonstrate the broken behavior is gone with **one targeted 
 Report what was broken, what changed, and the proof it's fixed. Then run `/commit`:
 
 - The commit tag MUST be `fix:` — `hotfix` is not a Conventional Commits type.
-- Leave the issue open; **closing happens at the ship step** (`/commit` on the default branch — the usual hotfix case — or `/merge` / a merged PR for branch work).
+- Leave the issue open. It closes when the fix lands on the default branch (`/commit` on it, the usual hotfix case, or `/ship` / `/merge` for branch work, or a merged PR), through `close-issue.sh`.

@@ -40,7 +40,7 @@ Before building, wire this run into the board (same as `/execute`):
 - Claim the issue for this session: `./.claude/scripts/claim-issue.sh <NUMBER> claim` (auto-detects the worktree; `main` in the main checkout). On `CLAIM COLLISION` (exit 3), stop and ask the user. The claim is parent-only — sub-issues are never claimed separately.
 - **Sub-issue map:** load the plan's `## TASK SUB-ISSUES` table (same rules as `/execute` Step 0). The LEAD owns the sub-issue lifecycle: move each sub-issue to "In Progress" when the agent owning its mapped tasks starts them, and — once those tasks validate and verify — tick its AC, comment, and move it to "In Review" (`move-issue.sh`). Never bulk-move; skip `type:ops` rows (operator work, reported as outstanding).
 
-**Never close issues or move them to Done here — only `/commit` closes issues.**
+**Never close issues or move them to Done here.** Issues close when the work lands on the default branch (`/merge`, `/ship`, `/commit` on it) through `close-issue.sh`; issues with the close-after-push label wait for the push.
 
 ## Step 1: Pre-flight checks
 
@@ -190,7 +190,7 @@ Same close-out as `/execute`:
   (`gh issue edit <NUMBER> --repo "$REPO" --body "<updated body>"`).
 - Comment a summary of what each agent built
   (`gh issue comment <NUMBER> --repo "$REPO" --body "..."`).
-- Leave the issue **open** — run `/commit` to commit the code and close it.
+- Leave the issue **open**. Run `/commit`; the issue closes when the work lands on the default branch (`/commit` there, or `/ship` / `/merge` from a branch).
 
 ## Definition of Done
 

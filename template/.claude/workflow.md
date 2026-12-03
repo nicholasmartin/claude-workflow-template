@@ -51,7 +51,7 @@ This document defines how {{PROJECT_NAME}} manages work through GitHub Issues, P
 | Item closed  | Issue closed              | Set Status to Done   |
 | Auto-archive | Item in Done for 14+ days | Archive item         |
 
-> **Automations are optional UI configuration** — they must be enabled manually in the project's ⚙ Workflows settings (`/init-project` Step 8 prompts this) and cannot be created or verified via the API. **No command relies on them:** `/commit` moves closed items to Done explicitly via `move-issue.sh`. When enabled, automations are a redundant safety net covering closes that happen outside `/commit` (UI, raw `gh issue close`).
+> **Automations are optional UI configuration** — they must be enabled manually in the project's ⚙ Workflows settings (`/init-project` Step 8 prompts this) and cannot be created or verified via the API. **No command relies on them:** `close-issue.sh` moves closed items to Done explicitly via `move-issue.sh`. When enabled, automations are a redundant safety net covering closes that happen outside it (UI, raw `gh issue close`).
 
 ---
 
@@ -155,10 +155,8 @@ Labels categorize issues for filtering. Applied to individual issues, not epics.
                                     sub-issues whose mapped tasks landed
    - Checks off AC checkboxes       On sub-issues (authoritative) and the
                                     parent's DoD
-   - ON THE DEFAULT BRANCH:         Closes sub-issues with all AC met, then
-                                    the parent ONLY once all sub-issues are
-                                    closed + DoD ticked; board to Done
-                                    (move-issue.sh), releases claims
+   - ON THE DEFAULT BRANCH:         The commit is the landing: runs
+                                    close-issue.sh (the closing rule below)
    - ON A FEATURE BRANCH:           Never closes — work hasn't landed yet.
                                     Points at the ship step below.
    |
@@ -168,7 +166,8 @@ Labels categorize issues for filtering. Applied to individual issues, not epics.
    /merge (local ending)            Lands the branch on the default branch
    - branch-protection guard        (protected -> redirected to /pr)
    - git merge --no-ff, never pushes (test locally, push when ready)
-   - closes issues, board -> Done, releases claim
+   - close-issue.sh: closes issues, board -> Done, releases claim
+     (close-after-push label: comment only, closes after the push)
    - branch/worktree kept by default (deletion is explicit)
 
    /pr (remote ending)              Opens a pull request
@@ -178,9 +177,47 @@ Labels categorize issues for filtering. Applied to individual issues, not epics.
      stack-aware branch GC
 ```
 
-**The governing invariant: an issue closes only when its work reaches the default branch**
-— via `/commit` on that branch, via `/merge`, or via a merged PR. Nothing
-closes issues from an unmerged feature branch (escape hatch: `/commit --close`).
+### The closing rule (one rule, one script)
+
+**An issue closes when its work lands on the local default branch**: at
+`/merge`, at `/ship` (which follows `/merge`), or at `/commit` when the commit
+is made on the default branch. A PR merged on GitHub lands it too;
+`/continue`'s reconcile does the bookkeeping. Nothing closes issues from an
+unmerged feature branch (escape hatch: `/commit --close`), and nothing closes
+during implementation.
+
+**Optional exception: the close-after-push label.** When closing an issue is
+visible outside the repo (a client tracker that syncs from GitHub, a "ready
+for testing" signal), set `CLOSE_AFTER_PUSH_LABEL` in `.claude/project.env`
+(for example `source:client`). Issues carrying that label stay open at landing
+(comment, tick criteria, claim released) and close once the default branch is
+pushed: `close-issue.sh <N> <pushed-sha> --after-push`. The default is empty:
+no such label, every issue closes at landing.
+
+Every close goes through **`.claude/scripts/close-issue.sh <N> <landing-sha>
+[--after-push] [--dry-run]`** (logic in `close-issue.mjs`, tests in
+`close-issue.test.mjs`, run with `node --test`). The caller ticks the criteria
+the work meets first; the script then:
+
+1. comments the landing (skipped when the issue is already closed);
+2. closes each open sub-issue whose checklist is fully ticked; one with an
+   unticked box or no ticked box stays open, `type:ops` included, so
+   operator work never closes on code landing alone;
+3. closes the issue only when every sub-issue is closed and its own boxes are
+   ticked (a `type:ops` issue also needs at least one ticked box);
+4. moves every closed issue to Done (`move-issue.sh`) and releases the issue's
+   claim (`claim-issue.sh`), closed or not, since the branch has landed;
+5. runs `board-drift.mjs parents --issues <closed>` and prints the parents and
+   epics left with no open children. The caller offers those to the user.
+
+For an open issue with the close-after-push label and no `--after-push`, it
+only comments and releases the claim. Callers: `/commit` (on the default
+branch), `/merge`, `/ship`, and `/continue` reconcile (`--after-push` for a
+labelled issue, since a merged PR is already on the remote).
+
+Pushing is a separate, later step: an issue is done when its work is on the
+local default branch, even before the push. Push soon after, so the remote
+never shows closed issues for code it does not have for long.
 
 ### Quick fixes and bugs
 
@@ -189,7 +226,8 @@ Not every change needs a plan file. For small bugs and quick fixes:
 ```
 1. Pick an issue from the board
 2. Implement the fix
-3. /commit (links to the issue, closes if complete)
+3. /commit (links to the issue; on the default branch, closes it via
+   close-issue.sh), or /ship from a branch
 ```
 
 ---
@@ -336,7 +374,8 @@ Each slash command interacts with GitHub in specific ways:
 ### /commit
 
 - **Reads:** Open issues list to find related issues
-- **Updates:** Comments on related issues with commit hash — parents AND the task sub-issues whose mapped tasks the commit completes — and checks off completed AC on each (sub-issue ACs are what the close-time sweep depends on). **Closing is gated on the default branch:** on it, closes sub-issues with all AC met first, then the parent only once ALL its sub-issues are closed (`type:ops` included) and its Definition of Done is ticked — moving each closed item's board Status to Done via `move-issue.sh` (the "item closed" automation is optional and never relied upon), then releasing each closed issue's ownership claim via `claim-issue.sh <N> release` (see section 10). On a feature branch: never closes/moves/releases — points at `/merge` / `/pr` instead (escape hatch: `/commit --close`).
+- **Updates:** Comments on related issues with commit hash — parents AND the task sub-issues whose mapped tasks the commit completes — and checks off completed AC on each (sub-issue ACs are what the close sweep depends on). **Closing is gated on the default branch:** on it, runs `close-issue.sh <N> <commit>` (section 5, the closing rule). On a feature branch: never closes/moves/releases; points at `/ship` / `/merge` / `/pr` instead (escape hatch: `/commit --close`).
+- **Parent check:** the parents `close-issue.sh` lists are offered for close (DoD shown, closes only on a yes).
 - **AI context tracking:** When staged files include AI context assets (`.claude/rules/`, `.claude/commands/`, `.claude/docs/`, `.claude/skills/`, `CLAUDE.md`, `.claude/workflow.md`), a `Context:` section is appended to the commit body describing what changed and why.
 
 ### /merge
@@ -344,7 +383,7 @@ Each slash command interacts with GitHub in specific ways:
 - **Reads:** current branch state; the issue(s) the branch implements (plan file or ask)
 - **Guards:** refuses on the default branch; requires a clean tree; **branch-protection guard** — `gh api repos/<o>/<r>/branches/<default> --jq .protected` (read-access-safe, reflects rulesets; fail-safe: API failure = assume protected) → protected repos are redirected to `/pr` before anything mutates
 - **Does:** `ExitWorktree (keep)` if needed, serialized `git merge --no-ff` onto the local default branch: the local ship ending. **Never pushes:** the work is tested locally and the user pushes the default branch when ready
-- **Updates:** comments landing hash, checks off AC, sweeps sub-issues (closes those with all AC met, each → Done), closes the parent only when all sub-issues are closed + DoD ticked, board → Done via `move-issue.sh`, releases claim via `claim-issue.sh`; open `type:ops` sub-issues correctly keep the parent open
+- **Updates:** ticks the AC the branch meets, then `close-issue.sh <N> <merge-sha>` (section 5, the closing rule): landing comment, sub-issue sweep, parent close when all subs are closed + DoD ticked, board → Done, claim release; open `type:ops` sub-issues correctly keep the parent open; issues with the close-after-push label stay open until the push. The parents and epics it lists are offered to the user (DoD shown first)
 - **Never:** auto-resolves conflicts, force-pushes, or deletes branches/worktrees without an explicit yes (default: keep — `/continue` GCs later)
 
 ### /pr
@@ -357,7 +396,7 @@ Each slash command interacts with GitHub in specific ways:
 ### /continue
 
 - **Reads:** Project board state, open issues, git status + `git worktree list` + a **merged-PR probe** over local branches (auto-gathered via `.claude/scripts/board-state.sh` + inline bash)
-- **Reconciles (Step 2):** for each local branch whose PR merged upstream — pulls the default branch, sweeps sub-issues (closes those with all AC met, each → Done; a parent with open `type:ops` sub-issues stays open and is reported), board → Done + claim release for everything closed (always, even when `Closes #N` already closed the issue), then **stack-aware** branch GC: never deletes a branch with local descendants (offers `git rebase --onto` instead); otherwise consent-gated `git branch -D` (squash-merges defeat `-d`; the PR's merged state is the authority), worktree removal first
+- **Reconciles (Step 2):** for each local branch whose PR merged upstream: pulls the default branch, runs `close-issue.sh <N> <merge-sha>` (always, even when `Closes #N` already closed the issue; `--after-push` for an issue with the close-after-push label, since a merged PR is on the remote): sub-issue sweep, board → Done, claim release, a parent with open `type:ops` sub-issues stays open and is reported; then **stack-aware** branch GC: never deletes a branch with local descendants (offers `git rebase --onto` instead); otherwise consent-gated `git branch -D` (squash-merges defeat `-d`; the PR's merged state is the authority), worktree removal first
 - **Purpose:** Resume work by showing current state and suggesting next tasks — claim-aware: surfaces `worktree:*` ownership, skips issues claimed by other sessions, flags stale claims (see section 10)
 
 ### /status
@@ -476,10 +515,10 @@ A **claim** is a dynamic `worktree:<name>` label on an issue, managed by
   live in the main tree.
 - **Visible everywhere free of charge:** claims are labels, so they arrive in
   `board-state.sh` output (issues *and* board items) with zero extra API calls.
-- **Release — happens at the ship step, where the work lands:** `/commit`
-  releases claims on issues it closes (default branch only); `/merge` releases
-  after landing; `/continue`'s reconcile releases when a PR has merged
-  upstream. `/execute-isolated` ends with the claim **deliberately held** (the
+- **Release happens at the ship step, where the work lands:**
+  `close-issue.sh` releases the issue's claim whenever it runs, closed or not
+  (so `/commit` on the default branch, `/merge`, `/ship`, and `/continue`'s
+  reconcile when a PR has merged upstream). `/execute-isolated` ends with the claim **deliberately held** (the
   branch is committed but not landed — PR-parked branches keep their claim by
   design) and releases only on rollback/abandon. `release` also deletes the
   label object once no open issue carries it (self-cleaning — the taxonomy row
@@ -556,7 +595,7 @@ Use the `/workflow` skill when modifying this system. It ensures all related pie
 - This document (`.claude/workflow.md`)
 - Slash commands in `.claude/commands/`
 - Hooks (`.claude/settings.json`, `.claude/hooks/*.sh`)
-- Plumbing scripts (`.claude/scripts/*.sh` — board-state, move-issue, create-issue, claim-issue)
+- Plumbing scripts (`.claude/scripts/*.sh`: board-state, move-issue, create-issue, claim-issue, close-issue (logic in `close-issue.mjs`, tests in `close-issue.test.mjs`); the read-only drift checks `board-drift.mjs` with `board-drift.test.mjs`; the config helpers `project-env.sh` and `project-config.mjs`)
 - CLAUDE.md rules
 - GitHub Project fields, views, and automations
 - Memory files

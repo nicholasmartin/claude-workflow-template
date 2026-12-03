@@ -56,8 +56,7 @@ verbatim from what you read in this step before executing anything.
   already-present label is a no-op).
   The claim is parent-only — sub-issues are never claimed separately.
 
-**Never close issues or move them to Done here — closing happens at the ship
-step (`/merge`, or PR merge via `Closes #N`).**
+**Never close issues or move them to Done here.** Closing happens when the branch lands (`/merge` or `/ship`, or a merged PR reconciled by `/continue`), through `close-issue.sh`.
 
 The plan's `## TASK SUB-ISSUES` map is honored INSIDE the worktree run (the
 inner `/execute` flow moves each sub-issue Ready → In Progress → In Review as

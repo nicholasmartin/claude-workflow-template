@@ -43,7 +43,7 @@ Read all of these before making any changes:
    - `.claude/commands/prime.md`
    - `.claude/commands/init-project.md`
 3. **Hook layer:** `.claude/settings.json` (wiring) and `.claude/hooks/*.sh` (post-edit-lint, stop-validate, pre-commit-scan, optional validate-local)
-4. **Plumbing scripts:** `.claude/project.env` (repo, owner, project number, board and field ids, branch and closing settings; shell scripts source it via `project-env.sh`, Node scripts read it via `project-config.mjs`, commands via `. .claude/project.env &&`), `.claude/scripts/*.sh` (board-state, move-issue, create-issue, claim-issue, add-field-option — the canonical GitHub interaction path)
+4. **Plumbing scripts:** `.claude/project.env` (repo, owner, project number, board and field ids, branch and closing settings; shell scripts source it via `project-env.sh`, Node scripts read it via `project-config.mjs`, commands via `. .claude/project.env &&`), `.claude/scripts/*.sh` (board-state, move-issue, create-issue, claim-issue, close-issue (the one close sweep; logic in `close-issue.mjs`, tests in `close-issue.test.mjs`), add-field-option: the canonical GitHub interaction path), plus `board-drift.mjs` (read-only drift checks, tests in `board-drift.test.mjs`). The Node scripts have no dependencies; run their tests with `node --test <file>`
 5. **CLAUDE.md** sections that reference GitHub or workflow (Decision Protocol, Scope Enforcement)
 6. **GitHub Project state:**
    ```bash
@@ -90,6 +90,8 @@ Map the change against all components. Check each box for components that need u
 - [ ] `.claude/hooks/*.sh` (validation hook scripts)
 - [ ] `.claude/project.env` + the fallbacks in `scripts/project-env.sh` and `scripts/project-config.mjs` (any repo, board or field id change)
 - [ ] `.claude/scripts/*.sh` (board plumbing: board-state, move-issue, create-issue, claim-issue, add-field-option)
+- [ ] `.claude/scripts/close-issue.sh` + `close-issue.mjs` + `close-issue.test.mjs` (the closing rule: every close goes through it; `node --test`)
+- [ ] `.claude/scripts/board-drift.mjs` + `board-drift.test.mjs` (read-only drift checks: range sweep, duplicate guard behind create-issue.sh, parent check, drift report; `node --test`)
 - [ ] GitHub Project fields (add/remove/rename via `gh project field-*`)
 - [ ] GitHub Project views (must be done in UI)
 - [ ] GitHub Project automations (must be done in UI)
@@ -166,5 +168,6 @@ After implementing:
 - **Never change label taxonomy without updating** workflow.md section 4
 - **Never change the claim convention (claim-issue.sh, worktree: labels) without updating workflow.md section 10, Coordination Layer** in the same change
 - **Never change the sub-issue AC model in one place only** — the plan's TASK SUB-ISSUES mapping table, sub-issues as acceptance-criteria carriers, the parent's thin Definition of Done, the `type:ops` operator convention, and the widened "In Review = done, not landed" status span `plan-feature.md`, `execute*.md`, `commit.md`, `merge.md`, `continue.md`, AND workflow.md §2/§3/§4/§5 together; a change to any one must update the rest
+- **Never change the closing rule in one place only.** It lives in `close-issue.mjs` and workflow.md §5 (The closing rule); `commit.md`, `merge.md`, `ship.md`, `continue.md`, the executor commands and the generated CLAUDE.md Issue Tracking section only point at it
 - **Test command syntax** by reading the updated command file and verifying `gh` commands reference valid field/option IDs
 - **Note UI-only changes** clearly, since views and automations can't be configured via API

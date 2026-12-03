@@ -15,9 +15,11 @@ locally first, and the user pushes it when ready. Use it when you answer to no
 one on this repo and the next task needs this work under it. The remote ending — open a PR and let someone else merge — is `/pr`. Pick
 per branch, at ship time.
 
-This command is the legitimate closing moment for issues: it is what puts the
-work on the default branch (the invariant: *an issue closes only when its work
-reaches the default branch*).
+This command is the closing moment for issues (workflow.md §5): an issue
+closes when its work lands on the local default branch, through
+`.claude/scripts/close-issue.sh`. Issues carrying the close-after-push label
+(`CLOSE_AFTER_PUSH_LABEL` in `.claude/project.env`, empty by default) stay
+open until the default branch is pushed.
 
 ## Step 1: Preconditions
 
@@ -90,27 +92,28 @@ out.)
 For the issue(s) this branch implements (from the plan file's issue reference,
 or ask the user — mirror `/execute` Step 0):
 
-1. Comment the landing: `gh issue comment <NUMBER> --repo "$REPO" --body "Landed on $DEFAULT_BRANCH in <merge-commit-hash>."`
-2. Check off acceptance criteria now satisfied (edit the issue body).
-3. **Sub-issue sweep first:** fetch the issue's task sub-issues (the
-   `subIssues` GraphQL query from `/commit`); close every open sub-issue whose
-   AC are all checked off, commenting the landing on each, and move each
-   closed one to Done via `move-issue.sh`. `type:ops` sub-issues close only
-   when their operator checklist is actually done.
-4. **Close the parent only when ALL its sub-issues are closed AND its own
-   Definition of Done is ticked** (small features without sub-issues: when all
-   AC are met):
-   `gh issue close <NUMBER> --repo "$REPO" --comment "All acceptance criteria met — landed in <merge-commit-hash>."`
-5. **After every close, set the board Status yourself:**
-   `./.claude/scripts/move-issue.sh <NUMBER> Done` — closing an issue does NOT
-   move its board item.
-6. **After every close, release the ownership claim:**
-   `./.claude/scripts/claim-issue.sh <NUMBER> release` (no-op if unclaimed;
-   sub-issues are never claimed).
-
-If AC or sub-issues remain open (usually `type:ops` operator work), leave the
-parent open (comment progress only) and tell the user what's outstanding —
-that is the correct state, not a failure.
+1. Tick the acceptance criteria the branch meets, on the issue and on its
+   task sub-issues (edit each body). The script reads the boxes; it never
+   decides a criterion is met.
+2. Run the close sweep with the merge commit:
+   ```bash
+   ./.claude/scripts/close-issue.sh <NUMBER> "$(git rev-parse HEAD)"
+   ```
+   It comments the landing, closes sub-issues whose checklist is fully ticked
+   (a `type:ops` one only when its operator checklist is done), closes the
+   issue once every sub-issue is closed and its own boxes are ticked, moves
+   each closed one to Done, releases the claim, and lists the parents and
+   epics now left with no open children.
+3. **Issues with the close-after-push label are not closed here.** The script
+   comments that the work landed, releases the claim and leaves the issue
+   open; it closes after the push (Step 7).
+4. Relay what the script prints under "Left open" (usually `type:ops`
+   operator work or unticked criteria). That is the correct state, not a
+   failure.
+5. **Parents it lists:** show the user each one's title and unticked
+   Definition of Done lines, tick what is verifiably met, and offer to close
+   it. Close only on a yes, then `./.claude/scripts/move-issue.sh <N> Done`.
+   If the user keeps it open, comment what is left.
 
 ## Step 7: Report (no push)
 
@@ -124,6 +127,10 @@ git rev-list --first-parent --count "origin/$DEFAULT_BRANCH..$DEFAULT_BRANCH"
 They push when ready: `git push origin "$DEFAULT_BRANCH"`, never forced. A
 non-fast-forward rejection means the remote moved: merge it into the local
 default branch first. A policy rejection means the repo wanted `/pr`.
+
+If Step 6 left issues open for the close-after-push label, list them with the
+command to run once the push has gone through:
+`./.claude/scripts/close-issue.sh <N> "$(git rev-parse origin/$DEFAULT_BRANCH)" --after-push`.
 
 ## Step 8: Cleanup — explicit, default KEEP
 

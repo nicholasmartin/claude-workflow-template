@@ -400,7 +400,7 @@ Add these standard sections to the generated CLAUDE.md (adapt based on what `/cr
 
 When starting work on any GitHub issue, move it to "In Progress" on the project board before making changes.
 
-**Never close issues or move them to "Done" during implementation.** Only `/commit` closes issues.
+**Never close issues or move them to "Done" during implementation.** Issues close when their work lands on the default branch (`/merge`, `/ship`, `/commit` on it), through `.claude/scripts/close-issue.sh`.
 
 **After creating a GitHub issue**, always:
 1. Add the item to the project board via GraphQL (`addProjectV2ItemById`)
