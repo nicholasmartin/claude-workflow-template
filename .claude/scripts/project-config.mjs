@@ -13,6 +13,8 @@ const DEFAULTS = {
   PROJECT_NUMBER: "18",
   PROJECT_ID: "PVT_kwHOAC3aXM4BdVs6",
   CLOSE_AFTER_PUSH_LABEL: "",
+  PROTECTED_BRANCHES: "main,master",
+  RELEASE_BRANCHES: "",
 };
 
 export function parseEnv(text) {

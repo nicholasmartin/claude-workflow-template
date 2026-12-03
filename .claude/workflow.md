@@ -427,7 +427,7 @@ Each slash command interacts with GitHub in specific ways:
 
 ## 8. Hook Layer (Deterministic Validation)
 
-Validation conditions live in the harness, not in prompt prose. The agent supplies judgment (fixes, decisions); code supplies the triggers and the pass/fail checks. Configured in `.claude/settings.json`, implemented in `.claude/hooks/`.
+Validation conditions live in the harness, not in prompt prose. The agent supplies judgment (fixes, decisions); code supplies the triggers and the pass/fail checks. Configured in `.claude/settings.json`, implemented in `.claude/hooks/`. Besides the three validation tiers below, one guard runs before a command (see "Guards before a command runs").
 
 ### The Three Tiers
 
@@ -443,6 +443,35 @@ Validation conditions live in the harness, not in prompt prose. The agent suppli
 - **Per-turn:** `tsc --noEmit --incremental` when `tsconfig.json` exists; then the project-local battery (below).
 - **Per-ship:** staged files scanned for `TODO/FIXME/HACK/XXX`, empty function bodies, empty `catch` blocks, `.only`/`.skip` in test files.
 
+### Guards before a command runs (PreToolUse)
+
+`.claude/hooks/git-guard.py` runs before every Bash command that mentions git
+(a `PreToolUse` hook on `Bash`, wired in `settings.json`) and blocks two
+things with exit 2, its reason on stderr:
+
+- **A commit that would carry a secret.** Before any `git commit` it scans
+  what the commit could include: the added lines of every tracked change,
+  staged or not, and every new file git does not ignore (so
+  `git add -A && git commit` in one command is covered too). Only patterns
+  that are almost never anything but a credential: private keys,
+  `sk_live_`/`sk_test_` secret keys, GitHub, Anthropic, OpenAI, AWS, Google,
+  Slack and PostHog keys, and any `.env` file other than `.env.example`.
+  Lines marked fake, example, dummy, placeholder or redacted pass. A project
+  adds its own vendor formats to `SECRET_PATTERNS`, known-safe files to
+  `ALLOWED_PATHS` and published demo values to `PUBLIC_VALUES`. It is quick
+  (well under a second) and complements a server-side scan such as gitleaks
+  in CI, which only runs after the push.
+- **A force push, a push to a release branch, and deleting a protected
+  branch on the remote.** Branch names come from `.claude/project.env`:
+  `PROTECTED_BRANCHES` (never deleted; default `main,master`) and
+  `RELEASE_BRANCHES` (never pushed to from a session; default none). A
+  release script that pushes by itself, outside the Bash tool, is unaffected.
+
+Overrides, for the user only, in the session's environment:
+`WORKFLOW_SECRET_SCAN=0` for a proven false positive, `WORKFLOW_PUSH_GUARD=0`
+for the push rules. The guard never blocks on its own failure (unreadable
+input or a git error passes).
+
 ### Design rules
 
 - **Graceful degradation:** every check first detects its tool (`package.json` + `npx --no-install`); missing tooling means silent exit 0, never an error. The template is language-agnostic.
@@ -453,6 +482,27 @@ Validation conditions live in the harness, not in prompt prose. The agent suppli
 ### Extension point: the project-local battery
 
 Create `.claude/hooks/validate-local.sh` (executable, exit non-zero on failure) to add project-specific checks to the Stop tier — migrations sanity, fast test subsets, custom invariants. It is intentionally NOT part of the template: it belongs to each project and survives template syncs.
+
+**Example pattern: typecheck what the turn changed, in a monorepo.** The root
+`tsc` check above does nothing when there is no root `tsconfig.json`, which is
+the usual monorepo layout. A battery that fills the gap:
+
+1. Collect the changed files: uncommitted work (`git status --porcelain`),
+   plus, on a branch other than the default, what the branch adds on top of
+   it (`git diff --name-only $(git merge-base HEAD <default>) HEAD`).
+2. Map them to workspace packages (`apps/<x>`, `packages/<x>`), counting only
+   source and config files (`.ts`, `.tsx`, `package.json`, `tsconfig*.json`),
+   and keep the packages whose `package.json` has a `typecheck` script.
+3. Typecheck only those packages through the monorepo tool (for example
+   `turbo run typecheck --filter=./packages/<x> --output-logs=errors-only`),
+   not their dependents: CI covers the rest. The tool's cache makes an
+   unchanged package cost well under a second after its first pass.
+4. Never block on tooling or time: no monorepo tool or no `node_modules`
+   passes silently; wrap the run in `timeout` below the Stop hook's own limit
+   (for example 100 seconds against 120) and pass on a timeout; pass when the
+   output holds no type error (the tool failing to start is not the agent's
+   problem). Block only on real type errors, printing the first 25 lines.
+5. Offer a session switch-off through an environment variable.
 
 ### Contracts commands rely on
 

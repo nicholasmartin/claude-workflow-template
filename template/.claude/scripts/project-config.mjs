@@ -13,6 +13,8 @@ const DEFAULTS = {
   PROJECT_NUMBER: "{{PROJECT_NUMBER}}",
   PROJECT_ID: "{{PROJECT_ID}}",
   CLOSE_AFTER_PUSH_LABEL: "",
+  PROTECTED_BRANCHES: "main,master",
+  RELEASE_BRANCHES: "",
 };
 
 export function parseEnv(text) {

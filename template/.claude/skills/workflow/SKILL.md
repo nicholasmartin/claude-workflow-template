@@ -42,7 +42,7 @@ Read all of these before making any changes:
    - `.claude/commands/create-rules.md`
    - `.claude/commands/prime.md`
    - `.claude/commands/init-project.md`
-3. **Hook layer:** `.claude/settings.json` (wiring) and `.claude/hooks/*.sh` (post-edit-lint, stop-validate, pre-commit-scan, optional validate-local)
+3. **Hook layer:** `.claude/settings.json` (wiring) and `.claude/hooks/*.sh` (post-edit-lint, stop-validate, pre-commit-scan, optional validate-local) and the PreToolUse Bash guard `.claude/hooks/git-guard.py` (secret scan before commit, push rules; branch names from `.claude/project.env`)
 4. **Plumbing scripts:** `.claude/project.env` (repo, owner, project number, board and field ids, branch and closing settings; shell scripts source it via `project-env.sh`, Node scripts read it via `project-config.mjs`, commands via `. .claude/project.env &&`), `.claude/scripts/*.sh` (board-state, move-issue, create-issue (with the duplicate guard), claim-issue, main-push-guard (the /merge and /ship branch-protection guard), close-issue (the one close sweep; logic in `close-issue.mjs`, tests in `close-issue.test.mjs`), add-field-option: the canonical GitHub interaction path), plus `board-drift.mjs` (read-only drift checks, tests in `board-drift.test.mjs`). The Node scripts have no dependencies; run their tests with `node --test <file>`
 5. **CLAUDE.md** sections that reference GitHub or workflow (Decision Protocol, Scope Enforcement)
 6. **GitHub Project state:**
