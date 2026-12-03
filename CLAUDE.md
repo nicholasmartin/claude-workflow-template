@@ -35,9 +35,10 @@ This copies `template/.claude` → `.claude` and fills `{{PLACEHOLDER}}` values 
 |------------|---------|
 | Markdown | Slash commands, skills, rules, docs — the entire product |
 | Bash + GitHub CLI (`gh`) | Deterministic plumbing: board state, issue lifecycle, sync |
+| Node.js (no packages) + Python 3 | Close sweep, drift checks, duplicate guard (`.mjs`); the git-guard hook (`.py`) |
 | GitHub Issues/Projects | Work tracking (this repo uses its own workflow: board #18) |
 
-There is no build, no package.json, no test framework — validation is structural (placeholder checks, sync verification).
+There is no build and no package.json. Validation is structural (placeholder checks, sync verification), plus `node --test` unit tests for the Node board scripts (`close-issue.mjs`, `board-drift.mjs`).
 
 ---
 
@@ -50,6 +51,9 @@ There is no build, no package.json, no test framework — validation is structur
 # Validate this repo's invariants (placeholders, sync drift, shell syntax)
 # — also runs automatically as the Stop-hook battery
 ./.claude/hooks/validate-local.sh
+
+# Unit tests for the Node board scripts (no dependencies), one file at a time
+for t in template/.claude/scripts/*.test.mjs; do node --test "$t"; done
 ```
 
 ---
@@ -60,7 +64,7 @@ There is no build, no package.json, no test framework — validation is structur
 /
 ├── template/            # THE PRODUCT: what gets copied into user projects
 │   ├── .claude/
-│   │   ├── commands/    # 18 slash commands (plan-feature, execute, execute-team, merge, pr, hotfix, bug, chore, ...)
+│   │   ├── commands/    # 19 slash commands (plan-feature, execute, execute-team, ship, merge, pr, hotfix, bug, chore, ...)
 │   │   ├── skills/      # workflow skill (meta: modify the system safely)
 │   │   ├── rules/       # example path-scoped rules
 │   │   ├── docs/        # example scout-friendly reference docs
@@ -84,14 +88,14 @@ This repo tracks its own work on GitHub Project board #18 (`Claude Workflow Temp
 
 When starting work on any GitHub issue, move it to "In Progress" on the project board before making changes.
 
-**Never close issues or move them to "Done" during implementation.** Issues close only at the ship step — `/commit` on the default branch, `/merge`, or a merged PR (`Closes #N`); `/commit` on a feature branch never closes (escape hatch: `/commit --close`).
+**Never close issues or move them to "Done" during implementation.** Issues close when their work lands on the default branch (`/commit` on it, `/merge`, `/ship`, or a merged PR reconciled by `/continue`), always through `.claude/scripts/close-issue.sh`; `/commit` on a feature branch never closes (escape hatch: `/commit --close`).
 
 **After creating a GitHub issue**, always:
 1. Add the item to the project board via GraphQL (`addProjectV2ItemById`)
 2. Set relevant custom fields (Priority, Status, Phase) via `updateProjectV2ItemFieldValue`
 3. GitHub issue labels and project board custom fields are separate systems. Always set both.
 
-Field IDs live in `.claude/workflow.md` (Field IDs Reference) and `scripts/workflow.env`.
+Field IDs live in `.claude/workflow.md` (Field IDs Reference) and `scripts/workflow.env`; sync writes them into the generated `.claude/project.env`, which the scripts and commands read. Prefer `.claude/scripts/create-issue.sh` over hand-rolled GraphQL.
 
 ---
 

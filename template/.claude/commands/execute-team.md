@@ -1,10 +1,12 @@
 ---
-description: Build a plan using a collaborating Claude Code agent team, with GitHub board tracking. Reads a plan path and optional team size, moves the issue to In Progress, has the lead author/distribute integration contracts, spawns agents to build in parallel, runs end-to-end validation, and hands off to /commit. Explicit invocation only.
-argument-hint: [path-to-plan] [num-agents]
+description: Build one multi-component plan with an experimental Claude Code agent team (needs the CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS setting; without it, it points at /execute). Explicit invocation only
+argument-hint: "[path-to-plan] [num-agents]"
 disable-model-invocation: true
 ---
 
 # Execute Team: Build from a Plan with an Agent Team
+
+> Repo and board values (`$REPO`, `$OWNER`, `$REPO_NAME`, `$PROJECT_NUMBER`) come from `.claude/project.env`: start each shell call that uses them with `. .claude/project.env &&`.
 
 This is the multi-agent counterpart to `/execute`. It fills the same lifecycle slot
 — consume a plan, produce a built and validated feature with the GitHub board kept
@@ -14,12 +16,23 @@ several agents building different layers in parallel.
 Adapted from coleam00/context-engineering-intro `build-with-agent-team` (MIT), trimmed
 for this workflow: board lifecycle baked in, and contracts sourced from the plan.
 
+## Before you start: the agent-teams setting
+
+- **Agent teams are an experimental Claude Code feature.** This command needs
+  `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS` set (in `.claude/settings.json`
+  `env`, the user settings, or the shell). Without it, Step 1 stops and points
+  at `/execute`. Turning it on is the user's call: it is a settings change.
+- **Several unrelated issues at once** are not this command's job: run each
+  through `/execute-isolated` (its own worktree and branch) instead. This
+  command is for one plan whose components must be built in parallel against
+  shared contracts.
+
 ## When to use this vs /execute
 
 - **/execute** — one domain, sequential work, a plan a single agent can carry top to bottom.
 - **/execute-team** — multiple components that integrate across boundaries (e.g. frontend
-  + backend + database), buildable in parallel, where agents must agree on interfaces.
-  `/plan-feature` recommends which executor fits a given plan.
+  + backend + database), buildable in parallel, where agents must agree on interfaces,
+  and only with the agent-teams setting on. `/plan-feature` recommends which executor fits.
 
 ## Arguments
 
@@ -33,12 +46,12 @@ for this workflow: board lifecycle baked in, and contracts sourced from the plan
 Before building, wire this run into the board (same as `/execute`):
 
 - Ask which issue this plan implements, if it isn't obvious from the plan.
-- Read it: `gh issue view <NUMBER> --repo {{REPO_OWNER}}/{{REPO_NAME}}`
+- Read it: `gh issue view <NUMBER> --repo "$REPO"`
 - Move the board item to "In Progress": `./.claude/scripts/move-issue.sh <NUMBER> "In Progress"`
 - Claim the issue for this session: `./.claude/scripts/claim-issue.sh <NUMBER> claim` (auto-detects the worktree; `main` in the main checkout). On `CLAIM COLLISION` (exit 3), stop and ask the user. The claim is parent-only — sub-issues are never claimed separately.
 - **Sub-issue map:** load the plan's `## TASK SUB-ISSUES` table (same rules as `/execute` Step 0). The LEAD owns the sub-issue lifecycle: move each sub-issue to "In Progress" when the agent owning its mapped tasks starts them, and — once those tasks validate and verify — tick its AC, comment, and move it to "In Review" (`move-issue.sh`). Never bulk-move; skip `type:ops` rows (operator work, reported as outstanding).
 
-**Never close issues or move them to Done here — only `/commit` closes issues.**
+**Never close issues or move them to Done here.** Issues close when the work lands on the default branch (`/merge`, `/ship`, `/commit` on it) through `close-issue.sh`; issues with the close-after-push label wait for the push.
 
 ## Step 1: Pre-flight checks
 
@@ -185,10 +198,10 @@ with the specific issue, and re-validate.
 Same close-out as `/execute`:
 
 - Check off satisfied acceptance criteria in the issue body
-  (`gh issue edit <NUMBER> --repo {{REPO_OWNER}}/{{REPO_NAME}} --body "<updated body>"`).
+  (`gh issue edit <NUMBER> --repo "$REPO" --body "<updated body>"`).
 - Comment a summary of what each agent built
-  (`gh issue comment <NUMBER> --repo {{REPO_OWNER}}/{{REPO_NAME}} --body "..."`).
-- Leave the issue **open** — run `/commit` to commit the code and close it.
+  (`gh issue comment <NUMBER> --repo "$REPO" --body "..."`).
+- Leave the issue **open**. Run `/commit`; the issue closes when the work lands on the default branch (`/commit` there, or `/ship` / `/merge` from a branch).
 
 ## Definition of Done
 

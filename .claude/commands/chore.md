@@ -1,6 +1,6 @@
 ---
-description: Ship a small maintenance task with minimum ceremony — no issue, no plan file
-argument-hint: [task-description]
+description: Small maintenance with no issue and no plan - "quick chore", "just fix the typo", "bump this", "tidy this up", "small docs fix". One validation, then a chore or docs commit
+argument-hint: "[task-description]"
 ---
 
 # Chore: Minimum-Ceremony Maintenance

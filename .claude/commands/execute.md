@@ -1,9 +1,11 @@
 ---
-description: Execute an implementation plan
-argument-hint: [path-to-plan]
+description: Build from a plan file - "execute the plan", "build it", "implement this plan", "go ahead and build". Moves the issue to In Progress, runs task verifiers, never closes issues
+argument-hint: "[path-to-plan]"
 ---
 
 # Execute: Implement from Plan
+
+> Repo and board values (`$REPO`, `$OWNER`, `$REPO_NAME`, `$PROJECT_NUMBER`) come from `.claude/project.env`: start each shell call that uses them with `. .claude/project.env &&`.
 
 ## Plan to Execute
 
@@ -14,7 +16,7 @@ Read plan file: `$ARGUMENTS`
 ### 0. Link to GitHub Issue(s) and the Sub-issue Map
 
 - Ask the user which GitHub issue this plan implements (if not obvious from the plan)
-- Read the issue body: `gh issue view <NUMBER> --repo nicholasmartin/claude-workflow-template`
+- Read the issue body: `gh issue view <NUMBER> --repo "$REPO"`
 - Move the board item to "In Progress": `./.claude/scripts/move-issue.sh <NUMBER> "In Progress"`
 - Claim the issue for this session: `./.claude/scripts/claim-issue.sh <NUMBER> claim` (auto-detects the worktree; `main` in the main checkout). On `CLAIM COLLISION` (exit 3), stop and ask the user. The claim is **parent-only** — sub-issues ride the parent's worktree and are never claimed separately.
 - **Load the sub-issue map** from the plan's `## TASK SUB-ISSUES` table. Each row maps a sub-issue to the plan tasks that implement it; the sub-issue carries the authoritative AC for that slice. Rules:
@@ -22,7 +24,7 @@ Read plan file: `$ARGUMENTS`
   - `type:ops` rows are operator work: never execute them, never move them — list them in the output report as outstanding operator steps.
   - If the feature has sub-issues but the plan lacks the table (pre-mapping plans), fetch them once and map by title before starting:
     ```bash
-    gh api graphql -f query='query { repository(owner: "nicholasmartin", name: "claude-workflow-template") { issue(number: <NUMBER>) { subIssues(first: 50) { nodes { number title labels(first:10){nodes{name}} } } } } }'
+    gh api graphql -f owner="$OWNER" -f name="$REPO_NAME" -f query='query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { issue(number: <NUMBER>) { subIssues(first: 50) { nodes { number title labels(first:10){nodes{name}} } } } } }'
     ```
 
 ### 1. Pre-flight Checks
@@ -96,7 +98,7 @@ Verifiers report, never repair — if a verifier finds a problem, you fix it and
 
 When the LAST task mapped to a sub-issue has passed its VALIDATE command **and** every verifier covering its tasks has reported PASS:
 
-1. Check off the sub-issue's acceptance criteria (`gh issue edit <SUB> --repo nicholasmartin/claude-workflow-template --body "<updated body>"`)
+1. Check off the sub-issue's acceptance criteria (`gh issue edit <SUB> --repo "$REPO" --body "<updated body>"`)
 2. Comment which plan tasks completed it
 3. Move it to "In Review": `./.claude/scripts/move-issue.sh <SUB> "In Review"` — In Review means *work complete, not yet landed on the default branch*. Never close it or move it to Done here — closing happens at ship time (workflow.md §5).
 
@@ -162,9 +164,9 @@ Provide summary:
 Update the related GitHub issue(s):
 
 - **Sub-issues first:** confirm every implementation sub-issue reached In Review with its AC checked (step 3d) — sweep any that slipped through. List `type:ops` sub-issues as outstanding operator work.
-- **Feature issue:** check off its thin Definition of Done boxes now satisfied (`gh issue edit <NUMBER> --repo nicholasmartin/claude-workflow-template --body "<updated body>"`); on a small feature without sub-issues, check off its full AC instead.
-- Comment with a summary: `gh issue comment <NUMBER> --repo nicholasmartin/claude-workflow-template --body "Implementation complete via /execute. Files changed: ... Commit pending."`
-- **Never close anything or move anything to Done here** (CLAUDE.md rule): the feature issue stays In Progress, completed sub-issues sit at In Review, and closing happens at ship time — `/commit` on the default branch, or `/merge` / `/pr` + `/continue` for branch work.
+- **Feature issue:** check off its thin Definition of Done boxes now satisfied (`gh issue edit <NUMBER> --repo "$REPO" --body "<updated body>"`); on a small feature without sub-issues, check off its full AC instead.
+- Comment with a summary: `gh issue comment <NUMBER> --repo "$REPO" --body "Implementation complete via /execute. Files changed: ... Commit pending."`
+- **Never close anything or move anything to Done here** (CLAUDE.md rule): the feature issue stays In Progress, completed sub-issues sit at In Review, and closing happens when the work lands on the default branch (`/ship`, `/merge`, `/commit` on it, or `/pr` + `/continue` for branch work), through `close-issue.sh`.
 
 ### Ready for Commit
 

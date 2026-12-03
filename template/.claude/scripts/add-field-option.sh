@@ -15,10 +15,8 @@
 # Idempotent: if <option-name> already exists, prints its id and exits 0.
 # Limitation: option names/descriptions must not contain double quotes or
 # backslashes (plumbing simplicity, matches this workflow's naming).
-#
-# NOTE: the template copy contains unfilled placeholder tokens and is not
-# runnable; only the synced project copy is.
 set -euo pipefail
+. "$(dirname "$0")/project-env.sh"  # REPO, OWNER, PROJECT_NUMBER, board and field ids
 
 usage() {
   echo 'usage: add-field-option.sh <field-name> <option-name> [--color GRAY|BLUE|GREEN|YELLOW|ORANGE|RED|PINK|PURPLE] [--desc TEXT]' >&2
@@ -43,10 +41,10 @@ case "$OPT_NAME$DESC" in
 esac
 
 # 1. Resolve the field id by name
-FIELD_ID="$(gh project field-list {{PROJECT_NUMBER}} --owner @me --format json \
+FIELD_ID="$(gh project field-list "$PROJECT_NUMBER" --owner @me --format json \
   --jq ".fields[] | select(.name == \"$FIELD_NAME\") | .id")"
 if [ -z "$FIELD_ID" ]; then
-  echo "error: field \"$FIELD_NAME\" not found on project #{{PROJECT_NUMBER}}" >&2
+  echo "error: field \"$FIELD_NAME\" not found on project #$PROJECT_NUMBER" >&2
   exit 1
 fi
 

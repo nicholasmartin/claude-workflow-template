@@ -1,9 +1,13 @@
 ---
 description: Minimal hotfix plan — what's broken, what's the fix, ship it
-argument-hint: [issue-number-or-description]
+argument-hint: "[issue-number-or-description]"
 ---
 
 # Plan Hotfix: Broken → Fix → Ship
+
+> Repo and board values (`$REPO`, `$OWNER`, `$REPO_NAME`, `$PROJECT_NUMBER`) come from `.claude/project.env`: start each shell call that uses them with `. .claude/project.env &&`.
+
+> Same procedure as `/hotfix --plan` (the "Plan first" section of `hotfix.md`). It stays a command of its own because the Level 7 `/dispatch` plan routes critical bugs to this file. Change one, change the other.
 
 ## Target
 
@@ -15,7 +19,7 @@ An urgent breakage where you want the root cause pinned down before `/hotfix` sh
 
 ## Process
 
-1. **Read the report.** If the argument is an issue number, read it: `gh issue view <NUMBER> --repo nicholasmartin/claude-workflow-template`. Otherwise work from the description given.
+1. **Read the report.** If the argument is an issue number, read it: `gh issue view <NUMBER> --repo "$REPO"`. Otherwise work from the description given.
 2. **Inspect only the directly implicated files.** Follow the error/symptom to its source. No codebase survey — that's `/plan-feature` weight.
 3. **Write the plan** to `.agents/plans/hotfix-<kebab-slug>.md`, containing exactly five sections:
    - **What's broken** — the symptom, with evidence (error text, log lines, failing command)

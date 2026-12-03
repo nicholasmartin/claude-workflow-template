@@ -1,10 +1,12 @@
 ---
-description: Execute an implementation plan inside an isolated git worktree
-argument-hint: [path-to-plan]
+description: Build a plan inside its own git worktree - "execute in a worktree", "build it isolated", "run this in parallel". Ends at the commit seam; land with /merge, /ship or /pr
+argument-hint: "[path-to-plan]"
 disable-model-invocation: true
 ---
 
 # Execute Isolated: Run a Plan in a Git Worktree
+
+> Repo and board values (`$REPO`, `$OWNER`, `$REPO_NAME`, `$PROJECT_NUMBER`) come from `.claude/project.env`: start each shell call that uses them with `. .claude/project.env &&`.
 
 This command works in a **git worktree** using the `EnterWorktree` tool. It is the
 isolation envelope around the existing executors: the same flow as `/execute` (or
@@ -45,7 +47,7 @@ verbatim from what you read in this step before executing anything.
 ## Step 3: Link to GitHub Issue → In Progress
 
 - Ask the user which GitHub issue this plan implements (if not obvious from the plan)
-- Read the issue body: `gh issue view <NUMBER> --repo nicholasmartin/claude-workflow-template`
+- Read the issue body: `gh issue view <NUMBER> --repo "$REPO"`
 - Move the board item to "In Progress": `./.claude/scripts/move-issue.sh <NUMBER> "In Progress"`
 - Claim the issue for this run's worktree: `./.claude/scripts/claim-issue.sh <NUMBER> claim <slug>`
   — the same plan-filename slug Step 4 passes to `EnterWorktree`. On `CLAIM
@@ -54,8 +56,7 @@ verbatim from what you read in this step before executing anything.
   already-present label is a no-op).
   The claim is parent-only — sub-issues are never claimed separately.
 
-**Never close issues or move them to Done here — closing happens at the ship
-step (`/merge`, or PR merge via `Closes #N`).**
+**Never close issues or move them to Done here.** Closing happens when the branch lands (`/merge` or `/ship`, or a merged PR reconciled by `/continue`), through `close-issue.sh`.
 
 The plan's `## TASK SUB-ISSUES` map is honored INSIDE the worktree run (the
 inner `/execute` flow moves each sub-issue Ready → In Progress → In Review as

@@ -24,6 +24,7 @@ This document defines how {{PROJECT_NAME}} manages work through GitHub Issues, P
 - **Project:** {{PROJECT_NAME}} Roadmap (#{{PROJECT_NUMBER}})
 - **Project ID:** `{{PROJECT_ID}}`
 - **Repo:** `{{REPO_OWNER}}/{{REPO_NAME}}`
+- **Config file:** `.claude/project.env` holds the repo, owner, project number and the board and field ids below, plus the branch and closing settings (plain `KEY=value`, committed, ids and settings only, never secrets). The shell scripts source it through `.claude/scripts/project-env.sh` and the Node scripts read it through `project-config.mjs`; both fall back to the init-time values when the file is missing. Slash commands write `$REPO`, `$OWNER`, `$REPO_NAME` and `$PROJECT_NUMBER` and start each shell call that uses them with `. .claude/project.env &&`. Change an id there, not in a script; keep this section and the fallbacks in step with it.
 
 ### Custom Fields
 
@@ -50,7 +51,7 @@ This document defines how {{PROJECT_NAME}} manages work through GitHub Issues, P
 | Item closed  | Issue closed              | Set Status to Done   |
 | Auto-archive | Item in Done for 14+ days | Archive item         |
 
-> **Automations are optional UI configuration** — they must be enabled manually in the project's ⚙ Workflows settings (`/init-project` Step 8 prompts this) and cannot be created or verified via the API. **No command relies on them:** `/commit` moves closed items to Done explicitly via `move-issue.sh`. When enabled, automations are a redundant safety net covering closes that happen outside `/commit` (UI, raw `gh issue close`).
+> **Automations are optional UI configuration** — they must be enabled manually in the project's ⚙ Workflows settings (`/init-project` Step 8 prompts this) and cannot be created or verified via the API. **No command relies on them:** `close-issue.sh` moves closed items to Done explicitly via `move-issue.sh`. When enabled, automations are a redundant safety net covering closes that happen outside it (UI, raw `gh issue close`).
 
 ---
 
@@ -154,20 +155,22 @@ Labels categorize issues for filtering. Applied to individual issues, not epics.
                                     sub-issues whose mapped tasks landed
    - Checks off AC checkboxes       On sub-issues (authoritative) and the
                                     parent's DoD
-   - ON THE DEFAULT BRANCH:         Closes sub-issues with all AC met, then
-                                    the parent ONLY once all sub-issues are
-                                    closed + DoD ticked; board to Done
-                                    (move-issue.sh), releases claims
+   - ON THE DEFAULT BRANCH:         The commit is the landing: runs
+                                    close-issue.sh (the closing rule below)
    - ON A FEATURE BRANCH:           Never closes — work hasn't landed yet.
                                     Points at the ship step below.
    |
    v
 5. THE SHIP STEP (branch work only) — pick per branch, at ship time:
 
+   /ship (the whole chain)          /commit + /merge Steps 1-6 + the project's
+                                    post-merge steps + cleanup, ends at the
+                                    local default branch
    /merge (local ending)            Lands the branch on the default branch
    - branch-protection guard        (protected -> redirected to /pr)
    - git merge --no-ff, never pushes (test locally, push when ready)
-   - closes issues, board -> Done, releases claim
+   - close-issue.sh: closes issues, board -> Done, releases claim
+     (close-after-push label: comment only, closes after the push)
    - branch/worktree kept by default (deletion is explicit)
 
    /pr (remote ending)              Opens a pull request
@@ -177,9 +180,47 @@ Labels categorize issues for filtering. Applied to individual issues, not epics.
      stack-aware branch GC
 ```
 
-**The governing invariant: an issue closes only when its work reaches the default branch**
-— via `/commit` on that branch, via `/merge`, or via a merged PR. Nothing
-closes issues from an unmerged feature branch (escape hatch: `/commit --close`).
+### The closing rule (one rule, one script)
+
+**An issue closes when its work lands on the local default branch**: at
+`/merge`, at `/ship` (which follows `/merge`), or at `/commit` when the commit
+is made on the default branch. A PR merged on GitHub lands it too;
+`/continue`'s reconcile does the bookkeeping. Nothing closes issues from an
+unmerged feature branch (escape hatch: `/commit --close`), and nothing closes
+during implementation.
+
+**Optional exception: the close-after-push label.** When closing an issue is
+visible outside the repo (a client tracker that syncs from GitHub, a "ready
+for testing" signal), set `CLOSE_AFTER_PUSH_LABEL` in `.claude/project.env`
+(for example `source:client`). Issues carrying that label stay open at landing
+(comment, tick criteria, claim released) and close once the default branch is
+pushed: `close-issue.sh <N> <pushed-sha> --after-push`. The default is empty:
+no such label, every issue closes at landing.
+
+Every close goes through **`.claude/scripts/close-issue.sh <N> <landing-sha>
+[--after-push] [--dry-run]`** (logic in `close-issue.mjs`, tests in
+`close-issue.test.mjs`, run with `node --test`). The caller ticks the criteria
+the work meets first; the script then:
+
+1. comments the landing (skipped when the issue is already closed);
+2. closes each open sub-issue whose checklist is fully ticked; one with an
+   unticked box or no ticked box stays open, `type:ops` included, so
+   operator work never closes on code landing alone;
+3. closes the issue only when every sub-issue is closed and its own boxes are
+   ticked (a `type:ops` issue also needs at least one ticked box);
+4. moves every closed issue to Done (`move-issue.sh`) and releases the issue's
+   claim (`claim-issue.sh`), closed or not, since the branch has landed;
+5. runs `board-drift.mjs parents --issues <closed>` and prints the parents and
+   epics left with no open children. The caller offers those to the user.
+
+For an open issue with the close-after-push label and no `--after-push`, it
+only comments and releases the claim. Callers: `/commit` (on the default
+branch), `/merge`, `/ship`, and `/continue` reconcile (`--after-push` for a
+labelled issue, since a merged PR is already on the remote).
+
+Pushing is a separate, later step: an issue is done when its work is on the
+local default branch, even before the push. Push soon after, so the remote
+never shows closed issues for code it does not have for long.
 
 ### Quick fixes and bugs
 
@@ -188,7 +229,8 @@ Not every change needs a plan file. For small bugs and quick fixes:
 ```
 1. Pick an issue from the board
 2. Implement the fix
-3. /commit (links to the issue, closes if complete)
+3. /commit (links to the issue; on the default branch, closes it via
+   close-issue.sh), or /ship from a branch
 ```
 
 ---
@@ -204,14 +246,24 @@ Before creating any issue, always run these checks:
 1. **Search for duplicates.** Query open issues for overlapping scope:
 
    ```bash
-   gh issue list --repo {{REPO_OWNER}}/{{REPO_NAME}} --state open --json number,title,labels --limit 200 --jq '.[] | "#\(.number): \(.title)"'
+   . .claude/project.env && gh issue list --repo "$REPO" --state open --json number,title,labels --limit 200 --jq '.[] | "#\(.number): \(.title)"'
    ```
 
    If an existing issue covers the same work, update it instead of creating a new one.
 
+   **`create-issue.sh` enforces this step.** Before creating, it runs
+   `board-drift.mjs dupes --title "..."`, which compares the title with every
+   open issue and every issue closed in the last 60 days. A strong match
+   (near-identical title) stops the script with exit code 3 and lists the
+   candidates; weaker matches print as a note. Rerun with `--force-new` only
+   when the work is genuinely new, usually with `--related N` (adds
+   "Related: #N" to the body). Work that ships under a new number is the main
+   way old issues stay open. If the check itself fails (a `gh` outage), it
+   warns and creates anyway.
+
 2. **Find the parent epic.** If the work belongs to a phase or epic, query its sub-issues to confirm the issue doesn't already exist there:
    ```bash
-   gh api graphql -f query='query { repository(owner: "{{REPO_OWNER}}", name: "{{REPO_NAME}}") { issue(number: EPIC_NUM) { subIssues(first: 50) { nodes { number title } } } } }' --jq '.data.repository.issue.subIssues.nodes[]'
+   . .claude/project.env && gh api graphql -f owner="$OWNER" -f name="$REPO_NAME" -f query='query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { issue(number: EPIC_NUM) { subIssues(first: 50) { nodes { number title } } } } }' --jq '.data.repository.issue.subIssues.nodes[]'
    ```
 
 ### The canonical path: create-issue.sh
@@ -231,10 +283,14 @@ Rules the script enforces (and that still apply if an issue is ever created manu
 3. Priority is always set — on the board field only (`--priority`); there are no priority labels
 4. Every issue with a Phase field must be linked to its epic (`--parent`)
 5. Board moves later use `./.claude/scripts/move-issue.sh <number> <status>`
+6. No near-duplicate title (the guard above; `--force-new` overrides)
+
+If the board's "Auto-add" workflow already added the issue, the script finds
+the existing item instead of failing.
 
 ### Field IDs Reference
 
-<!-- These IDs are populated by /init-project during setup -->
+<!-- These IDs are populated by /init-project during setup. The scripts read them from .claude/project.env; this table mirrors it. -->
 
 | Field    | Field ID                         | Option IDs                                                   |
 | -------- | -------------------------------- | ------------------------------------------------------------ |
@@ -293,9 +349,9 @@ Each slash command interacts with GitHub in specific ways:
 ### /execute-team
 
 - **Reads:** Plan file (passed as argument), especially its Integration Contracts section
-- **Spawns:** teammate agents (2–5) via the experimental agent-teams feature (`CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS`) — the lead distributes contract slices and coordinates; falls back to `/execute` with a clear message when the flag is unset (see section 9, Subagent Layer)
+- **Spawns:** teammate agents (2–5) via the experimental agent-teams feature (`CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS`) — the lead distributes contract slices and coordinates; falls back to `/execute` with a clear message when the flag is unset, which is the default: turning it on is a settings change the user makes. Several unrelated issues at once go through `/execute-isolated` instead, one worktree each (see section 9, Subagent Layer)
 - **Updates:** Moves the feature issue to "In Progress" via `move-issue.sh`, claims it (parent-only, `claim-issue.sh` — see section 10); the lead drives the same sub-issue lifecycle as `/execute` (In Progress on pickup, AC + "In Review" on verification, `type:ops` skipped)
-- **Post-execution:** Comments a per-agent summary; leaves the issue open — closing happens at the ship step (see section 5)
+- **Post-execution:** Comments a per-agent summary; leaves the issue open; it closes when the work lands on the default branch (section 5, the closing rule)
 
 ### /execute-isolated
 
@@ -310,12 +366,15 @@ Each slash command interacts with GitHub in specific ways:
 - **Reads:** Issue body, if an issue number was given (an issue is optional — never created)
 - **Updates:** Moves board item **Status** to "In Progress" via `move-issue.sh` — Status only, never the Phase field; claims the issue (`claim-issue.sh` — see section 10)
 - **No plan file, no subagents:** speed-first single agent; hands off to `/commit` with a `fix:` tag
+- **Plan first (`--plan`, or when asked):** writes `.agents/plans/hotfix-<slug>.md` (at most 40 lines: broken, root cause, fix, risk, validation) and stops; no board writes, no subagents
+- **Manual only** (`disable-model-invocation`): a hotfix is the user's call
 
 ### /bug
 
 - **Reads:** Issue body **and comments** (`gh issue view --comments`) — the issue is the repro source
 - **Contract:** a failing repro (test, or recorded manual repro) must exist **before** any fix is applied
-- **Updates:** Moves board item to "In Progress" via `move-issue.sh`, claims the issue (`claim-issue.sh` — see section 10), checks off satisfied AC, comments repro + fix summary; leaves the issue open for `/commit`
+- **Updates:** Moves board item to "In Progress" via `move-issue.sh`, claims the issue (`claim-issue.sh` — see section 10), checks off satisfied AC, comments repro + fix summary; leaves the issue open (it closes when the fix lands on the default branch)
+- **Plan first (`--plan`, or when asked):** writes `.agents/plans/bug-<issue>-<slug>.md` (at most 80 lines, task 1 is always the failing test) and stops; no board writes; at most one `Explore` scout, stated
 
 ### /chore
 
@@ -326,25 +385,34 @@ Each slash command interacts with GitHub in specific ways:
 
 - **Reads:** Issue body if a number was given, plus directly implicated files only
 - **Creates:** Minimal plan file `.agents/plans/hotfix-<slug>.md` (≤40 lines) — no board writes
+- **Same as `/hotfix --plan`;** kept as a separate file because `/dispatch` (Level 7) routes to it
 
 ### /plan-bug
 
 - **Reads:** Issue body + comments, referenced logs/traces, implicated code paths
 - **Creates:** Minimal plan file `.agents/plans/bug-<issue>-<slug>.md` (≤80 lines) with a failing-test-first task order — no board writes
+- **Same as `/bug --plan`;** kept as a separate file because `/dispatch` (Level 7) routes to it
 
 ### /commit
 
 - **Reads:** Open issues list to find related issues
-- **Updates:** Comments on related issues with commit hash — parents AND the task sub-issues whose mapped tasks the commit completes — and checks off completed AC on each (sub-issue ACs are what the close-time sweep depends on). **Closing is gated on the default branch:** on it, closes sub-issues with all AC met first, then the parent only once ALL its sub-issues are closed (`type:ops` included) and its Definition of Done is ticked — moving each closed item's board Status to Done via `move-issue.sh` (the "item closed" automation is optional and never relied upon), then releasing each closed issue's ownership claim via `claim-issue.sh <N> release` (see section 10). On a feature branch: never closes/moves/releases — points at `/merge` / `/pr` instead (escape hatch: `/commit --close`).
+- **Updates:** Comments on related issues with commit hash — parents AND the task sub-issues whose mapped tasks the commit completes — and checks off completed AC on each (sub-issue ACs are what the close sweep depends on). **Closing is gated on the default branch:** on it, runs `close-issue.sh <N> <commit>` (section 5, the closing rule). On a feature branch: never closes/moves/releases; points at `/ship` / `/merge` / `/pr` instead (escape hatch: `/commit --close`).
+- **Parent check:** the parents `close-issue.sh` lists are offered for close (DoD shown, closes only on a yes).
 - **AI context tracking:** When staged files include AI context assets (`.claude/rules/`, `.claude/commands/`, `.claude/docs/`, `.claude/skills/`, `CLAUDE.md`, `.claude/workflow.md`), a `Context:` section is appended to the commit body describing what changed and why.
 
 ### /merge
 
 - **Reads:** current branch state; the issue(s) the branch implements (plan file or ask)
-- **Guards:** refuses on the default branch; requires a clean tree; **branch-protection guard** — `gh api repos/<o>/<r>/branches/<default> --jq .protected` (read-access-safe, reflects rulesets; fail-safe: API failure = assume protected) → protected repos are redirected to `/pr` before anything mutates
+- **Guards:** refuses on the default branch; requires a clean tree; **branch-protection guard** — `.claude/scripts/main-push-guard.sh <default>`: passes when the branch is unprotected or protected only by rulesets the current user can always bypass (`current_user_can_bypass == "always"`, e.g. a CI ruleset with an admin bypass, which binds apps and bots); classic protection, a non-bypassable ruleset, or any API failure stops → redirected to `/pr` before anything mutates
 - **Does:** `ExitWorktree (keep)` if needed, serialized `git merge --no-ff` onto the local default branch: the local ship ending. **Never pushes:** the work is tested locally and the user pushes the default branch when ready
-- **Updates:** comments landing hash, checks off AC, sweeps sub-issues (closes those with all AC met, each → Done), closes the parent only when all sub-issues are closed + DoD ticked, board → Done via `move-issue.sh`, releases claim via `claim-issue.sh`; open `type:ops` sub-issues correctly keep the parent open
+- **Updates:** ticks the AC the branch meets, then `close-issue.sh <N> <merge-sha>` (section 5, the closing rule): landing comment, sub-issue sweep, parent close when all subs are closed + DoD ticked, board → Done, claim release; open `type:ops` sub-issues correctly keep the parent open; issues with the close-after-push label stay open until the push. The parents and epics it lists are offered to the user (DoD shown first)
 - **Never:** auto-resolves conflicts, force-pushes, or deletes branches/worktrees without an explicit yes (default: keep — `/continue` GCs later)
+
+### /ship
+
+- **Does:** the usual end of a branch in one command, ending at the local default branch: commit what is here (follows `/commit`), land the branch (follows `/merge` Steps 1 to 6), run the project's own post-merge steps when its `CLAUDE.md` names any (code generation, a dev schema push), remove the landed worktree and branch, offer to delete other merged branches, then report where things are and what is still open
+- **Differs from /merge:** cleanup is the default (`--keep` to keep). The close-out is the same `close-issue.sh`, so issues with the close-after-push label stay open until the push here too
+- **Never:** pushes, releases, forces anything, or touches other worktrees. Manual only (`disable-model-invocation`)
 
 ### /pr
 
@@ -356,13 +424,20 @@ Each slash command interacts with GitHub in specific ways:
 ### /continue
 
 - **Reads:** Project board state, open issues, git status + `git worktree list` + a **merged-PR probe** over local branches (auto-gathered via `.claude/scripts/board-state.sh` + inline bash)
-- **Reconciles (Step 2):** for each local branch whose PR merged upstream — pulls the default branch, sweeps sub-issues (closes those with all AC met, each → Done; a parent with open `type:ops` sub-issues stays open and is reported), board → Done + claim release for everything closed (always, even when `Closes #N` already closed the issue), then **stack-aware** branch GC: never deletes a branch with local descendants (offers `git rebase --onto` instead); otherwise consent-gated `git branch -D` (squash-merges defeat `-d`; the PR's merged state is the authority), worktree removal first
-- **Purpose:** Resume work by showing current state and suggesting next tasks — claim-aware: surfaces `worktree:*` ownership, skips issues claimed by other sessions, flags stale claims (see section 10)
+- **Reconciles (Step 2):** for each local branch whose PR merged upstream: pulls the default branch, runs `close-issue.sh <N> <merge-sha>` (always, even when `Closes #N` already closed the issue; `--after-push` for an issue with the close-after-push label, since a merged PR is on the remote): sub-issue sweep, board → Done, claim release, a parent with open `type:ops` sub-issues stays open and is reported; then **stack-aware** branch GC: never deletes a branch with local descendants (offers `git rebase --onto` instead); otherwise consent-gated `git branch -D` (squash-merges defeat `-d`; the PR's merged state is the authority), worktree removal first
+- **Purpose:** Resume work by showing current state and suggesting next tasks. Claim-aware: surfaces `worktree:*` ownership, skips issues claimed by other sessions, flags stale claims (see section 10); reports the local commits waiting for a push
+- **`/continue status`:** the progress view (phase progress, board counts, claims, recently closed, up next, blockers, unpushed count) without the cleanup offers or the "what next" question
 
 ### /status
 
 - **Reads:** Project board state, open/closed issues, git log + `git worktree list` (auto-gathered via `.claude/scripts/board-state.sh` inline bash)
 - **Purpose:** Progress report across all phases, including session-claim ownership (report-only — see section 10)
+- **Same view as `/continue status`**; keep the two in step
+
+### /prime
+
+- **Reads:** `CLAUDE.md`, the list of `.claude/rules/` and `.claude/docs/`, branch, worktrees, recent log, the unpushed count, and `board-state.sh --summary` (status counts plus In Progress, In Review and Ready items; the full `board-state.sh` dump carries every issue body)
+- **Never:** lists every tracked file, reads the PRDs by default, or writes anything. Read-only; `/continue` is the full resume
 
 ### /recap
 
@@ -379,7 +454,7 @@ Each slash command interacts with GitHub in specific ways:
 
 ## 8. Hook Layer (Deterministic Validation)
 
-Validation conditions live in the harness, not in prompt prose. The agent supplies judgment (fixes, decisions); code supplies the triggers and the pass/fail checks. Configured in `.claude/settings.json`, implemented in `.claude/hooks/`.
+Validation conditions live in the harness, not in prompt prose. The agent supplies judgment (fixes, decisions); code supplies the triggers and the pass/fail checks. Configured in `.claude/settings.json`, implemented in `.claude/hooks/`. Besides the three validation tiers below, one guard runs before a command (see "Guards before a command runs").
 
 ### The Three Tiers
 
@@ -395,6 +470,35 @@ Validation conditions live in the harness, not in prompt prose. The agent suppli
 - **Per-turn:** `tsc --noEmit --incremental` when `tsconfig.json` exists; then the project-local battery (below).
 - **Per-ship:** staged files scanned for `TODO/FIXME/HACK/XXX`, empty function bodies, empty `catch` blocks, `.only`/`.skip` in test files.
 
+### Guards before a command runs (PreToolUse)
+
+`.claude/hooks/git-guard.py` runs before every Bash command that mentions git
+(a `PreToolUse` hook on `Bash`, wired in `settings.json`) and blocks two
+things with exit 2, its reason on stderr:
+
+- **A commit that would carry a secret.** Before any `git commit` it scans
+  what the commit could include: the added lines of every tracked change,
+  staged or not, and every new file git does not ignore (so
+  `git add -A && git commit` in one command is covered too). Only patterns
+  that are almost never anything but a credential: private keys,
+  `sk_live_`/`sk_test_` secret keys, GitHub, Anthropic, OpenAI, AWS, Google,
+  Slack and PostHog keys, and any `.env` file other than `.env.example`.
+  Lines marked fake, example, dummy, placeholder or redacted pass. A project
+  adds its own vendor formats to `SECRET_PATTERNS`, known-safe files to
+  `ALLOWED_PATHS` and published demo values to `PUBLIC_VALUES`. It is quick
+  (well under a second) and complements a server-side scan such as gitleaks
+  in CI, which only runs after the push.
+- **A force push, a push to a release branch, and deleting a protected
+  branch on the remote.** Branch names come from `.claude/project.env`:
+  `PROTECTED_BRANCHES` (never deleted; default `main,master`) and
+  `RELEASE_BRANCHES` (never pushed to from a session; default none). A
+  release script that pushes by itself, outside the Bash tool, is unaffected.
+
+Overrides, for the user only, in the session's environment:
+`WORKFLOW_SECRET_SCAN=0` for a proven false positive, `WORKFLOW_PUSH_GUARD=0`
+for the push rules. The guard never blocks on its own failure (unreadable
+input or a git error passes).
+
 ### Design rules
 
 - **Graceful degradation:** every check first detects its tool (`package.json` + `npx --no-install`); missing tooling means silent exit 0, never an error. The template is language-agnostic.
@@ -405,6 +509,27 @@ Validation conditions live in the harness, not in prompt prose. The agent suppli
 ### Extension point: the project-local battery
 
 Create `.claude/hooks/validate-local.sh` (executable, exit non-zero on failure) to add project-specific checks to the Stop tier — migrations sanity, fast test subsets, custom invariants. It is intentionally NOT part of the template: it belongs to each project and survives template syncs.
+
+**Example pattern: typecheck what the turn changed, in a monorepo.** The root
+`tsc` check above does nothing when there is no root `tsconfig.json`, which is
+the usual monorepo layout. A battery that fills the gap:
+
+1. Collect the changed files: uncommitted work (`git status --porcelain`),
+   plus, on a branch other than the default, what the branch adds on top of
+   it (`git diff --name-only $(git merge-base HEAD <default>) HEAD`).
+2. Map them to workspace packages (`apps/<x>`, `packages/<x>`), counting only
+   source and config files (`.ts`, `.tsx`, `package.json`, `tsconfig*.json`),
+   and keep the packages whose `package.json` has a `typecheck` script.
+3. Typecheck only those packages through the monorepo tool (for example
+   `turbo run typecheck --filter=./packages/<x> --output-logs=errors-only`),
+   not their dependents: CI covers the rest. The tool's cache makes an
+   unchanged package cost well under a second after its first pass.
+4. Never block on tooling or time: no monorepo tool or no `node_modules`
+   passes silently; wrap the run in `timeout` below the Stop hook's own limit
+   (for example 100 seconds against 120) and pass on a timeout; pass when the
+   output holds no type error (the tool failing to start is not the agent's
+   problem). Block only on real type errors, printing the first 25 lines.
+5. Offer a session switch-off through an environment variable.
 
 ### Contracts commands rely on
 
@@ -481,10 +606,10 @@ A **claim** is a dynamic `worktree:<name>` label on an issue, managed by
   live in the main tree.
 - **Visible everywhere free of charge:** claims are labels, so they arrive in
   `board-state.sh` output (issues *and* board items) with zero extra API calls.
-- **Release — happens at the ship step, where the work lands:** `/commit`
-  releases claims on issues it closes (default branch only); `/merge` releases
-  after landing; `/continue`'s reconcile releases when a PR has merged
-  upstream. `/execute-isolated` ends with the claim **deliberately held** (the
+- **Release happens at the ship step, where the work lands:**
+  `close-issue.sh` releases the issue's claim whenever it runs, closed or not
+  (so `/commit` on the default branch, `/merge`, `/ship`, and `/continue`'s
+  reconcile when a PR has merged upstream). `/execute-isolated` ends with the claim **deliberately held** (the
   branch is committed but not landed — PR-parked branches keep their claim by
   design) and releases only on rollback/abandon. `release` also deletes the
   label object once no open issue carries it (self-cleaning — the taxonomy row
@@ -561,9 +686,24 @@ Use the `/workflow` skill when modifying this system. It ensures all related pie
 - This document (`.claude/workflow.md`)
 - Slash commands in `.claude/commands/`
 - Hooks (`.claude/settings.json`, `.claude/hooks/*.sh`)
-- Plumbing scripts (`.claude/scripts/*.sh` — board-state, move-issue, create-issue, claim-issue)
+- Plumbing scripts (`.claude/scripts/*.sh`: board-state, move-issue, create-issue, claim-issue, close-issue (logic in `close-issue.mjs`, tests in `close-issue.test.mjs`); the read-only drift checks `board-drift.mjs` with `board-drift.test.mjs`; the config helpers `project-env.sh` and `project-config.mjs`)
 - CLAUDE.md rules
 - GitHub Project fields, views, and automations
 - Memory files
 
 Never update one piece in isolation. A workflow change typically touches 2-4 of these components.
+
+### Command frontmatter: quote anything YAML could misread
+
+The `description:` line is what Claude matches a request against, so write it
+around the phrases people actually type ("fix this bug", "ship it"), then say
+what the command does. Frontmatter is YAML, so:
+
+- **Never put `#` in an unquoted value.** A space followed by `#` starts a
+  comment and silently cuts the text: `description: Plan issue #12 ...` ends
+  after "issue". Write "issue N", or quote the whole value.
+- **Quote values that start with `[`, `{`, `"` or contain `: `.** An
+  unquoted `argument-hint: [path] [n]` is not valid YAML; write
+  `argument-hint: "[path] [n]"`.
+- Check after editing: `python3 -c "import yaml,sys; print(yaml.safe_load(open(sys.argv[1]).read().split('---')[1]))" .claude/commands/<name>.md`
+  shows exactly what the parser sees.

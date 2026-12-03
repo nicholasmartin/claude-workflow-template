@@ -1,8 +1,10 @@
 ---
-description: "Create comprehensive feature plan with deep codebase analysis and research"
+description: Plan a feature with research before building - "plan this", "plan the feature", "write a plan for issue N", "how would we build this". Writes the plan file and creates the issue and sub-issues
 ---
 
 # Plan a new task
+
+> Repo and board values (`$REPO`, `$OWNER`, `$REPO_NAME`, `$PROJECT_NUMBER`) come from `.claude/project.env`: start each shell call that uses them with `. .claude/project.env &&`.
 
 ## Feature: $ARGUMENTS
 
@@ -19,8 +21,8 @@ Transform a feature request into a **comprehensive implementation plan** through
 ### Phase 0: Project Board & PRD Context
 
 - Fetch open issues and project board state:
-  - `gh issue list --repo {{REPO_OWNER}}/{{REPO_NAME}} --state open --json number,title,labels,state --limit 50`
-  - `gh project item-list {{PROJECT_NUMBER}} --owner @me --format json`
+  - `gh issue list --repo "$REPO" --state open --json number,title,labels,state --limit 50`
+  - `gh project item-list "$PROJECT_NUMBER" --owner @me --format json`
 - Check if a GitHub issue already exists for this feature
 - Read the PRD at `.claude/PRD.md` (the standard location). If it doesn't exist, search for PRDs in common locations (`docs/`, project root) and tell the user: "No PRD found at `.claude/PRD.md`. I found `{path}` — run `/create-prd` to create the standard PRD from it."
 - Identify where the requested feature sits in the project roadmap (which phase, which item)
@@ -121,7 +123,7 @@ Required report format: exemplar files with line refs; exact validation commands
 - Design for extensibility and future modifications
 - Plan for backward compatibility if needed
 - Consider scalability implications
-- Decide the executor: single-domain plan → `/execute`; multi-component plan with a populated INTEGRATION CONTRACTS section → `/execute-team`. Record the choice and rationale in the plan's NOTES.
+- Decide the executor: single-domain plan → `/execute`; multi-component plan with a populated INTEGRATION CONTRACTS section → `/execute-team` only when the agent-teams setting (`CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS`) is on, otherwise `/execute`. Record the choice and rationale in the plan's NOTES.
 
 ### Phase 5: Plan Structure Generation
 
@@ -531,6 +533,7 @@ After creating the Plan:
        --phase "Phase N" --priority High --status Ready \
        --parent <phase-epic-number>   # omit if no epic applies
      ```
+   - **Exit code 3 = the duplicate guard fired:** an open (or recently closed) issue has a near-identical title. Read the listed issue. If it covers this work, comment the plan link on it and use it instead. Rerun with `--force-new --related <N>` only when the work is genuinely new.
    - If the feature belongs to a phase but no Phase Epic exists yet, ask the user if they want to create one
 
 2. **Create task sub-issues (for larger features):**

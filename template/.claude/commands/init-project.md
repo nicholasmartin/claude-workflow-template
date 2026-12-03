@@ -1,5 +1,6 @@
 ---
-description: Initialize project workflow with GitHub Project board and all configuration
+description: Set up the workflow in a new repo - board, fields, labels, project.env, scripts, CLAUDE.md. Explicit invocation only
+disable-model-invocation: true
 ---
 
 # Initialize Project Workflow
@@ -24,6 +25,8 @@ These must be installed for the workflow to function:
 |------|---------------|---------|-----------------|-------------------|-----------------|
 | **git** | `git --version` | Version control, all commands | `brew install git` | `winget install Git.Git` | `sudo apt install git` |
 | **GitHub CLI** | `gh --version` | Issue tracking, project board, labels | `brew install gh` | `winget install GitHub.cli` | See https://github.com/cli/cli/blob/trunk/docs/install_linux.md |
+| **Node.js** (18+) | `node --version` | The board scripts with JSON logic: `close-issue.mjs`, `board-drift.mjs` (duplicate guard), `board-state.sh --summary`. No packages, no `npm install` | `brew install node` | `winget install OpenJS.NodeJS.LTS` | `nvm install --lts` |
+| **Python 3** | `python3 --version` | The `git-guard.py` hook (secret scan before commit, push rules). Standard library only | `brew install python` | `winget install Python.Python.3.12` | `sudo apt install python3` |
 
 ### Required Configuration
 
@@ -41,7 +44,6 @@ These are not required by the workflow itself but are commonly needed during dev
 
 | Tool | Check Command | Purpose | Install (macOS) | Install (Windows) | Install (Linux) |
 |------|---------------|---------|-----------------|-------------------|-----------------|
-| **Node.js** | `node --version` | JS/TS projects | `brew install node` | `winget install OpenJS.NodeJS.LTS` | `nvm install --lts` |
 | **npm** | `npm --version` | Package management | (comes with Node) | (comes with Node) | (comes with Node) |
 | **Supabase CLI** | `supabase --version` | Supabase migrations & types | `brew install supabase/tap/supabase` | `npm install -g supabase` | `npm install -g supabase` |
 | **Docker** | `docker --version` | Local database, containers | `brew install --cask docker` | `winget install Docker.DockerDesktop` | See https://docs.docker.com/engine/install/ |
@@ -63,6 +65,8 @@ echo "Platform: $PLATFORM (package manager: $PKG_MGR)"
 echo "=== Required Tools ==="
 git --version 2>/dev/null && echo "  git: OK" || echo "  git: MISSING"
 gh --version 2>/dev/null | head -1 && echo "  gh: OK" || echo "  gh: MISSING"
+node --version 2>/dev/null && echo "  node: OK" || echo "  node: MISSING"
+python3 --version 2>/dev/null && echo "  python3: OK" || echo "  python3: MISSING"
 
 # Required configuration
 echo "=== Required Configuration ==="
@@ -72,7 +76,6 @@ git remote get-url origin 2>/dev/null && echo "  Git remote: OK" || echo "  Git 
 
 # Optional tools
 echo "=== Optional Tools ==="
-node --version 2>/dev/null && echo "  node: OK" || echo "  node: not installed"
 npm --version 2>/dev/null && echo "  npm: OK" || echo "  npm: not installed"
 supabase --version 2>/dev/null && echo "  supabase: OK" || echo "  supabase: not installed"
 docker --version 2>/dev/null && echo "  docker: OK" || echo "  docker: not installed"
@@ -143,7 +146,7 @@ test -f CLAUDE.md && echo "  CLAUDE.md: EXISTS (will be regenerated)" || echo " 
 test -f .claude/workflow.md && echo "  .claude/workflow.md: EXISTS" || echo "  .claude/workflow.md: not found"
 
 # Commands - check if any custom commands exist that would be overwritten
-for cmd in commit continue execute execute-team execute-isolated hotfix chore bug plan-feature plan-hotfix plan-bug status create-prd create-rules prime; do
+for cmd in commit continue execute execute-team execute-isolated merge ship pr hotfix chore bug plan-feature plan-hotfix plan-bug status create-prd create-rules prime; do
   test -f ".claude/commands/$cmd.md" && echo "  .claude/commands/$cmd.md: EXISTS"
 done
 
@@ -321,7 +324,17 @@ Now replace all `{{PLACEHOLDER}}` values in the workflow files with the real IDs
 
 ### Files to update with real values:
 
-1. **`.claude/workflow.md`** - Replace all `{{...}}` placeholders:
+1. **`.claude/project.env`** - the one config file every script, command and
+   hook reads. Replace every `{{...}}` value in it (same names as below; the
+   keys drop the `_ID` suffix, e.g. `STATUS_BACKLOG={{STATUS_BACKLOG_ID}}`).
+   Then copy the same values into the fallbacks at the top of
+   `.claude/scripts/project-env.sh` and in `DEFAULTS` of
+   `.claude/scripts/project-config.mjs` (used only when `project.env` is
+   missing; keep them equal to the file). Plain `KEY=value`: no spaces around
+   `=`, no quotes, lists comma-separated. Ids and settings only, never
+   secrets: it is committed.
+
+2. **`.claude/workflow.md`** - Replace all `{{...}}` placeholders:
    - `{{PROJECT_NAME}}` with the project name
    - `{{REPO_OWNER}}` with the repo owner
    - `{{REPO_NAME}}` with the repo name
@@ -336,12 +349,11 @@ Now replace all `{{PLACEHOLDER}}` values in the workflow files with the real IDs
    - `{{PRIORITY_FIELD_ID}}` with the Priority field ID
    - `{{PRIORITY_LOW_ID}}`, `{{PRIORITY_MEDIUM_ID}}`, `{{PRIORITY_HIGH_ID}}`, `{{PRIORITY_CRITICAL_ID}}`
 
-2. **All `.claude/commands/*.md`** files - Replace:
-   - `{{REPO_OWNER}}/{{REPO_NAME}}` with actual repo path
-   - `{{PROJECT_NUMBER}}` with actual number
-   - `{{PROJECT_ID}}` with actual ID
+3. **`.claude/skills/workflow/SKILL.md`** - Replace the same placeholders.
 
-3. **`.claude/skills/workflow/SKILL.md`** - Replace same placeholders
+The slash commands and the board scripts carry no placeholders: they read
+`$REPO`, `$OWNER`, `$REPO_NAME`, `$PROJECT_NUMBER` and the field ids from
+`.claude/project.env` at run time.
 
 ### Validation hooks (ship with the template — no placeholders to fill)
 
@@ -350,6 +362,7 @@ Now replace all `{{PLACEHOLDER}}` values in the workflow files with the real IDs
 - **post-edit-lint.sh** (PostToolUse) — advisory single-file lint after every Write/Edit
 - **stop-validate.sh** (Stop) — blocking validation battery before a turn may end
 - **pre-commit-scan.sh** — staged-file placeholder scan invoked by `/commit`
+- **git-guard.py** (PreToolUse on Bash, needs `python3`): blocks a commit that would carry a secret, force pushes, pushes to a release branch and deleting a protected branch. Set `PROTECTED_BRANCHES` and `RELEASE_BRANCHES` in `.claude/project.env` (defaults: `main,master` and none)
 
 Tell the user: **the first time a hook fires, Claude Code asks for one-time approval of project hooks — this is expected; approve it.** Hooks detect project tooling (eslint, tsc) and silently no-op when a tool isn't present, so they are safe on any stack. Projects can extend the Stop battery by creating `.claude/hooks/validate-local.sh` (see workflow.md § Hook Layer).
 
@@ -391,7 +404,7 @@ Add these standard sections to the generated CLAUDE.md (adapt based on what `/cr
 
 When starting work on any GitHub issue, move it to "In Progress" on the project board before making changes.
 
-**Never close issues or move them to "Done" during implementation.** Only `/commit` closes issues.
+**Never close issues or move them to "Done" during implementation.** Issues close when their work lands on the default branch (`/merge`, `/ship`, `/commit` on it), through `.claude/scripts/close-issue.sh`.
 
 **After creating a GitHub issue**, always:
 1. Add the item to the project board via GraphQL (`addProjectV2ItemById`)
@@ -543,6 +556,9 @@ gh label list --repo $REPO --json name
 # Verify workflow.md has no remaining placeholders
 grep -c '{{' .claude/workflow.md && echo "ERROR: Unresolved placeholders" || echo "OK: All placeholders resolved"
 
+# Verify the project config and its fallbacks are filled
+grep -l '{{' .claude/project.env .claude/scripts/project-env.sh .claude/scripts/project-config.mjs && echo "ERROR: Unresolved placeholders in project config" || echo "OK: project config filled"
+
 # Verify commands have no remaining placeholders
 grep -rc '{{' .claude/commands/ && echo "ERROR: Unresolved placeholders in commands" || echo "OK: All command placeholders resolved"
 
@@ -551,7 +567,7 @@ python3 -m json.tool .claude/settings.json >/dev/null && echo "OK: settings.json
 test -x .claude/hooks/post-edit-lint.sh && echo "OK: hook scripts executable" || chmod +x .claude/hooks/*.sh
 ```
 
-Also have the user run `/hooks` in Claude Code to confirm the PostToolUse and Stop hooks are registered (and approve them if prompted).
+Also have the user run `/hooks` in Claude Code to confirm the PostToolUse, Stop and PreToolUse (git-guard) hooks are registered (and approve them if prompted).
 
 ## Step 11: Output Summary
 
@@ -593,6 +609,7 @@ Report to the user:
 - /plan-feature  - Plan a feature
 - /execute       - Implement a plan
 - /commit        - Commit with issue tracking
+- /ship          - Commit, land, clean up in one go (ship step)
 - /merge         - Land a feature branch locally (ship step)
 - /pr            - Open a pull request (ship step)
 - /continue      - Resume next session

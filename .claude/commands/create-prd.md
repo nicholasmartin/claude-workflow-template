@@ -1,6 +1,6 @@
 ---
-description: Create a Product Requirements Document from conversation
-argument-hint: [output-filename]
+description: Write a Product Requirements Document from the conversation - "write a PRD", "turn this into a spec", "PRD for this". Writes a file in .claude/, no issues
+argument-hint: "[output-filename]"
 ---
 
 # Create PRD: Generate Product Requirements Document

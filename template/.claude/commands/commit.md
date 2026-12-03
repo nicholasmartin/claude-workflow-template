@@ -1,3 +1,9 @@
+---
+description: Commit this session's work - "commit", "commit this", "commit what we have", "save this as a commit". Comments progress on the issue; closes it only on the default branch
+---
+
+> Repo and board values (`$REPO`, `$OWNER`, `$REPO_NAME`, `$PROJECT_NUMBER`) come from `.claude/project.env`: start each shell call that uses them with `. .claude/project.env &&`.
+
 Create a new commit for all of our uncommitted changes during our current session. Only commit what we have worked on as there could be other files others have worked on.
 run git status && git diff HEAD && git status --porcelain to see what files are uncommitted
 add the untracked and changed files
@@ -60,10 +66,16 @@ Rules for the Context section:
 
 ## Post-Commit: Update GitHub Issues
 
-After committing, check if the work completed relates to any open GitHub issues.
+After committing, check if the work relates to any open GitHub issue.
 
-**First, the closing gate — issues close only when the work reaches the default
-branch:**
+**The closing rule (workflow.md §5):** an issue closes when its work lands on
+the local default branch. Issues carrying the close-after-push label
+(`CLOSE_AFTER_PUSH_LABEL` in `.claude/project.env`, empty by default) stay
+open until the default branch is pushed. The close itself is always
+`.claude/scripts/close-issue.sh`; this command only decides whether to call
+it.
+
+**The closing gate: are we on the default branch?**
 
 ```bash
 DEFAULT_BRANCH=$(git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null | sed 's|^origin/||') \
@@ -71,31 +83,36 @@ DEFAULT_BRANCH=$(git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null |
 CUR=$(git branch --show-current)
 ```
 
-- **On the default branch** (`CUR` == `$DEFAULT_BRANCH`): full flow below,
-  including closing.
-- **On any other branch** (or detached HEAD — empty `CUR` counts as
-  non-default): comment progress and check off acceptance criteria as below,
-  but do **NOT** close issues, move board items to Done, or release claims.
-  End the report with: "On branch `<CUR>` — issue #<N> stays open until this
-  lands on `<default>`. Ship it with `/merge` or `/pr`."
-- **Escape hatch:** if invoked as `/commit --close`, skip the gate and close
-  anyway (explicit user override for work that will never flow through a ship
-  step).
+- **On the default branch** (`CUR` == `$DEFAULT_BRANCH`): the commit is the
+  landing. Run the close-out (step 3 below).
+- **On any other branch** (or detached HEAD, where `CUR` is empty): comment
+  progress and tick criteria, but do **not** run the close-out. End the
+  report with: "On branch `<CUR>`: issue #<N> stays open until this lands on
+  `<default>`. Ship it with `/ship`, `/merge` or `/pr`."
+- **Escape hatch:** `/commit --close` runs the close-out anyway (an explicit
+  override for work that will never go through a ship step).
 
 Then:
 
-1. Run `gh issue list --repo {{REPO_OWNER}}/{{REPO_NAME}} --state open --json number,title,labels --limit 50` to see open issues
-2. If the committed work relates to an open issue:
-   - Comment on the issue with the commit hash: `gh issue comment <NUMBER> --repo {{REPO_OWNER}}/{{REPO_NAME}} --body "Progress: <commit-hash> - <brief description of what was done>"`
-   - If the issue has acceptance criteria checkboxes and any are now satisfied, update the issue body to check them off
-   - **Task sub-issues (every commit, gate or no gate):** if the committed work completes plan tasks mapped to sub-issues (the plan's `## TASK SUB-ISSUES` table), comment the commit hash on each affected sub-issue and check off any of its AC now satisfied. This is what makes the close-time sweep below actually fire at ship time — sub-issue ACs that nothing ticks can never close.
-   - **The steps below run only when the closing gate is open (default branch, or `--close`):**
-   - **Sub-issues close FIRST, then the parent.** Fetch the feature issue's sub-issues:
-     ```bash
-     gh api graphql -f query='query { repository(owner: "{{REPO_OWNER}}", name: "{{REPO_NAME}}") { issue(number: <NUMBER>) { subIssues(first: 50) { nodes { number title state labels(first:10){nodes{name}} } } } } }'
-     ```
-     Close any open sub-issue whose AC are all checked off, commenting with the commit hash. `type:ops` sub-issues close only when their operator checklist is genuinely done — never assume it from code landing.
-   - **A feature issue closes only when ALL its sub-issues are closed (`type:ops` included) AND its own Definition of Done boxes are ticked** (for small features without sub-issues: when all its AC are complete). Then: `gh issue close <NUMBER> --repo {{REPO_OWNER}}/{{REPO_NAME}} --comment "All acceptance criteria met in <commit-hash>."` If sub-issues remain open (usually operator work), comment what remains and leave the parent open — that is correct, not a failure.
-   - **After every close, set the board Status yourself:** `./.claude/scripts/move-issue.sh <NUMBER> Done` — closing an issue does NOT move its board item. The "item closed → Done" automation is optional UI configuration that may not be enabled; never rely on it. This applies to feature issues and task sub-issues alike.
-   - **After every close, release the ownership claim:** `./.claude/scripts/claim-issue.sh <NUMBER> release` — removes any `worktree:*` label (no-op if unclaimed; sub-issues are never claimed, so this is parent-only in practice).
-3. If no open issues are affected, skip this step
+1. Find the issue: `gh issue list --repo "$REPO" --state open --json number,title,labels --limit 50`. If the commit relates to none, stop here.
+2. **Every commit, gate or no gate:**
+   - Off the default branch, comment progress: `gh issue comment <NUMBER> --repo "$REPO" --body "Progress: <commit-hash> - <what was done>"`
+   - Tick the acceptance criteria the commit now meets (edit the issue body).
+   - **Task sub-issues:** if the commit completes plan tasks mapped to
+     sub-issues (the plan's `## TASK SUB-ISSUES` table), comment the hash on
+     each and tick its criteria. The close-out only closes sub-issues whose
+     boxes are all ticked, so criteria nobody ticks never close.
+3. **Close-out (on the default branch, or `--close`):**
+   ```bash
+   ./.claude/scripts/close-issue.sh <NUMBER> <commit-hash>
+   ```
+   It comments the landing, closes sub-issues whose checklist is fully ticked
+   (never a `type:ops` one with unticked or no boxes), closes the issue once
+   every sub-issue is closed and its own boxes are ticked, moves each closed
+   one to Done, releases the claim, and lists the parents and epics now left
+   with no open children. An issue with the close-after-push label is only
+   commented on and left open. Relay what it prints under "Left open".
+4. **Parents it lists:** show the user each one's title and unticked
+   Definition of Done lines, tick what is verifiably met, and offer to close
+   it. Close only on a yes, then `./.claude/scripts/move-issue.sh <N> Done`.
+   A parent the user keeps open gets a one-line comment saying what is left.
