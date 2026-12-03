@@ -1,3 +1,9 @@
+---
+description: Commit this session's work - "commit", "commit this", "save this as a commit". Comments progress on the issue; closes it only on the default branch
+---
+
+> Repo and board values (`$REPO`, `$OWNER`, `$REPO_NAME`, `$PROJECT_NUMBER`) come from `.claude/project.env`: start each shell call that uses them with `. .claude/project.env &&`.
+
 Create a new commit for all of our uncommitted changes during our current session. Only commit what we have worked on as there could be other files others have worked on.
 run git status && git diff HEAD && git status --porcelain to see what files are uncommitted
 add the untracked and changed files
@@ -84,18 +90,18 @@ CUR=$(git branch --show-current)
 
 Then:
 
-1. Run `gh issue list --repo {{REPO_OWNER}}/{{REPO_NAME}} --state open --json number,title,labels --limit 50` to see open issues
+1. Run `gh issue list --repo "$REPO" --state open --json number,title,labels --limit 50` to see open issues
 2. If the committed work relates to an open issue:
-   - Comment on the issue with the commit hash: `gh issue comment <NUMBER> --repo {{REPO_OWNER}}/{{REPO_NAME}} --body "Progress: <commit-hash> - <brief description of what was done>"`
+   - Comment on the issue with the commit hash: `gh issue comment <NUMBER> --repo "$REPO" --body "Progress: <commit-hash> - <brief description of what was done>"`
    - If the issue has acceptance criteria checkboxes and any are now satisfied, update the issue body to check them off
    - **Task sub-issues (every commit, gate or no gate):** if the committed work completes plan tasks mapped to sub-issues (the plan's `## TASK SUB-ISSUES` table), comment the commit hash on each affected sub-issue and check off any of its AC now satisfied. This is what makes the close-time sweep below actually fire at ship time — sub-issue ACs that nothing ticks can never close.
    - **The steps below run only when the closing gate is open (default branch, or `--close`):**
    - **Sub-issues close FIRST, then the parent.** Fetch the feature issue's sub-issues:
      ```bash
-     gh api graphql -f query='query { repository(owner: "{{REPO_OWNER}}", name: "{{REPO_NAME}}") { issue(number: <NUMBER>) { subIssues(first: 50) { nodes { number title state labels(first:10){nodes{name}} } } } } }'
+     gh api graphql -f owner="$OWNER" -f name="$REPO_NAME" -f query='query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { issue(number: <NUMBER>) { subIssues(first: 50) { nodes { number title state labels(first:10){nodes{name}} } } } } }'
      ```
      Close any open sub-issue whose AC are all checked off, commenting with the commit hash. `type:ops` sub-issues close only when their operator checklist is genuinely done — never assume it from code landing.
-   - **A feature issue closes only when ALL its sub-issues are closed (`type:ops` included) AND its own Definition of Done boxes are ticked** (for small features without sub-issues: when all its AC are complete). Then: `gh issue close <NUMBER> --repo {{REPO_OWNER}}/{{REPO_NAME}} --comment "All acceptance criteria met in <commit-hash>."` If sub-issues remain open (usually operator work), comment what remains and leave the parent open — that is correct, not a failure.
+   - **A feature issue closes only when ALL its sub-issues are closed (`type:ops` included) AND its own Definition of Done boxes are ticked** (for small features without sub-issues: when all its AC are complete). Then: `gh issue close <NUMBER> --repo "$REPO" --comment "All acceptance criteria met in <commit-hash>."` If sub-issues remain open (usually operator work), comment what remains and leave the parent open — that is correct, not a failure.
    - **After every close, set the board Status yourself:** `./.claude/scripts/move-issue.sh <NUMBER> Done` — closing an issue does NOT move its board item. The "item closed → Done" automation is optional UI configuration that may not be enabled; never rely on it. This applies to feature issues and task sub-issues alike.
    - **After every close, release the ownership claim:** `./.claude/scripts/claim-issue.sh <NUMBER> release` — removes any `worktree:*` label (no-op if unclaimed; sub-issues are never claimed, so this is parent-only in practice).
 3. If no open issues are affected, skip this step

@@ -43,14 +43,14 @@ Read all of these before making any changes:
    - `.claude/commands/prime.md`
    - `.claude/commands/init-project.md`
 3. **Hook layer:** `.claude/settings.json` (wiring) and `.claude/hooks/*.sh` (post-edit-lint, stop-validate, pre-commit-scan, optional validate-local)
-4. **Plumbing scripts:** `.claude/scripts/*.sh` (board-state, move-issue, create-issue, claim-issue, add-field-option — the canonical GitHub interaction path)
+4. **Plumbing scripts:** `.claude/project.env` (repo, owner, project number, board and field ids, branch and closing settings; shell scripts source it via `project-env.sh`, Node scripts read it via `project-config.mjs`, commands via `. .claude/project.env &&`), `.claude/scripts/*.sh` (board-state, move-issue, create-issue, claim-issue, add-field-option — the canonical GitHub interaction path)
 5. **CLAUDE.md** sections that reference GitHub or workflow (Decision Protocol, Scope Enforcement)
 6. **GitHub Project state:**
    ```bash
    # Fields
-   gh project field-list {{PROJECT_NUMBER}} --owner @me --format json
+   . .claude/project.env && gh project field-list "$PROJECT_NUMBER" --owner @me --format json
    # Views
-   gh api graphql -f query='{ user(login: "{{REPO_OWNER}}") { projectV2(number: {{PROJECT_NUMBER}}) { views(first: 20) { nodes { name layout filter } } } } }'
+   . .claude/project.env && gh api graphql -f login="$OWNER" -F n="$PROJECT_NUMBER" -f query='query($login: String!, $n: Int!) { user(login: $login) { projectV2(number: $n) { views(first: 20) { nodes { name layout filter } } } } }'
    # Automations (check in UI, not available via API)
    ```
 7. **Memory files** in the memory directory that reference workflow or issue lifecycle
@@ -88,6 +88,7 @@ Map the change against all components. Check each box for components that need u
 - [ ] `CLAUDE.md` (project rules)
 - [ ] `.claude/settings.json` (hook wiring)
 - [ ] `.claude/hooks/*.sh` (validation hook scripts)
+- [ ] `.claude/project.env` + the fallbacks in `scripts/project-env.sh` and `scripts/project-config.mjs` (any repo, board or field id change)
 - [ ] `.claude/scripts/*.sh` (board plumbing: board-state, move-issue, create-issue, claim-issue, add-field-option)
 - [ ] GitHub Project fields (add/remove/rename via `gh project field-*`)
 - [ ] GitHub Project views (must be done in UI)
@@ -154,6 +155,7 @@ After implementing:
 | Project board | GitHub Project #{{PROJECT_NUMBER}} | Issue tracking |
 | Project ID | `{{PROJECT_ID}}` | For `gh project` commands |
 | Repo | `{{REPO_OWNER}}/{{REPO_NAME}}` | For `gh issue` commands |
+| Project config | `.claude/project.env` | Repo, owner, project number, board and field ids, branch and closing settings, for scripts, commands and hooks |
 
 ## Guardrails
 

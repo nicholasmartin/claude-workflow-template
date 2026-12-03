@@ -6,6 +6,8 @@ disable-model-invocation: true
 
 # Merge: Land the Current Branch Locally
 
+> Repo and board values (`$REPO`, `$OWNER`, `$REPO_NAME`, `$PROJECT_NUMBER`) come from `.claude/project.env`: start each shell call that uses them with `. .claude/project.env &&`.
+
 Merge the current feature branch into the local default branch and close out
 the issue: the **local ending** of the ship layer (see workflow.md §5). It
 never pushes. The work stays on the local default branch so it can be tested
@@ -45,7 +47,7 @@ Check, in order:
 branch would refuse the later push, so landing there locally is a dead end.
 
 ```bash
-PROTECTED=$(gh api "repos/nicholasmartin/claude-workflow-template/branches/$DEFAULT_BRANCH" --jq .protected) || PROTECTED=true
+PROTECTED=$(gh api "repos/$REPO/branches/$DEFAULT_BRANCH" --jq .protected) || PROTECTED=true
 ```
 
 If `PROTECTED` is `true`, STOP with:
@@ -88,7 +90,7 @@ out.)
 For the issue(s) this branch implements (from the plan file's issue reference,
 or ask the user — mirror `/execute` Step 0):
 
-1. Comment the landing: `gh issue comment <NUMBER> --repo nicholasmartin/claude-workflow-template --body "Landed on $DEFAULT_BRANCH in <merge-commit-hash>."`
+1. Comment the landing: `gh issue comment <NUMBER> --repo "$REPO" --body "Landed on $DEFAULT_BRANCH in <merge-commit-hash>."`
 2. Check off acceptance criteria now satisfied (edit the issue body).
 3. **Sub-issue sweep first:** fetch the issue's task sub-issues (the
    `subIssues` GraphQL query from `/commit`); close every open sub-issue whose
@@ -98,7 +100,7 @@ or ask the user — mirror `/execute` Step 0):
 4. **Close the parent only when ALL its sub-issues are closed AND its own
    Definition of Done is ticked** (small features without sub-issues: when all
    AC are met):
-   `gh issue close <NUMBER> --repo nicholasmartin/claude-workflow-template --comment "All acceptance criteria met — landed in <merge-commit-hash>."`
+   `gh issue close <NUMBER> --repo "$REPO" --comment "All acceptance criteria met — landed in <merge-commit-hash>."`
 5. **After every close, set the board Status yourself:**
    `./.claude/scripts/move-issue.sh <NUMBER> Done` — closing an issue does NOT
    move its board item.

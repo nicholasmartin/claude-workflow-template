@@ -1,5 +1,7 @@
 # Continue Development
 
+> Repo and board values (`$REPO`, `$OWNER`, `$REPO_NAME`, `$PROJECT_NUMBER`) come from `.claude/project.env`: start each shell call that uses them with `. .claude/project.env &&`.
+
 You are resuming work on this project. Follow this procedure exactly.
 
 ## Step 1: Current state (auto-gathered)
@@ -88,6 +90,5 @@ When the user picks a task, or if they ask you to suggest one, prioritize by:
 
 ## Key references
 
-- **Repo:** `{{REPO_OWNER}}/{{REPO_NAME}}`
-- **Project board:** Project #{{PROJECT_NUMBER}} under `@me` (ID: `{{PROJECT_ID}}`)
+- **Repo and project board:** `$REPO`, Project `$PROJECT_NUMBER` under `@me` (ID `$PROJECT_ID`), all in `.claude/project.env`
 - **CLAUDE.md:** Project conventions and patterns

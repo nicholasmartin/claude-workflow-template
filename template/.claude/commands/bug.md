@@ -5,6 +5,8 @@ argument-hint: [issue-number]
 
 # Bug: Reproduce, Then Fix
 
+> Repo and board values (`$REPO`, `$OWNER`, `$REPO_NAME`, `$PROJECT_NUMBER`) come from `.claude/project.env`: start each shell call that uses them with `. .claude/project.env &&`.
+
 ## Target
 
 Issue: $ARGUMENTS
@@ -13,7 +15,7 @@ Issue: $ARGUMENTS
 
 The issue is the repro source — read all of it, including discussion:
 
-- `gh issue view <NUMBER> --repo {{REPO_OWNER}}/{{REPO_NAME}} --comments`
+- `gh issue view <NUMBER> --repo "$REPO" --comments`
 - Move the board item to "In Progress": `./.claude/scripts/move-issue.sh <NUMBER> "In Progress"`
 - Claim the issue for this session: `./.claude/scripts/claim-issue.sh <NUMBER> claim` (auto-detects the worktree; `main` in the main checkout). On `CLAIM COLLISION` (exit 3), stop and ask the user.
 
@@ -26,7 +28,7 @@ Extract from the issue: the observed behavior, the expected behavior, repro step
 Before touching the fix: **make the bug happen on demand.**
 
 - **If the project has a test framework:** write a failing test that captures the bug. As Fowler puts it, replicate the bug with a test — the test ensures the bug stays dead.
-- **If the project has no test framework:** reproduce manually and record the exact repro steps plus observed-vs-expected as a comment on the issue (`gh issue comment <NUMBER> --repo {{REPO_OWNER}}/{{REPO_NAME}} --body "..."`). The template is language-agnostic — a recorded manual repro is a first-class path, not a fallback failure.
+- **If the project has no test framework:** reproduce manually and record the exact repro steps plus observed-vs-expected as a comment on the issue (`gh issue comment <NUMBER> --repo "$REPO" --body "..."`). The template is language-agnostic — a recorded manual repro is a first-class path, not a fallback failure.
 
 **Do not proceed to Step 2 until you have a red repro** — a failing test or a documented, repeatable manual reproduction. If you cannot reproduce it, stop and report what you tried; a fix without a repro is a guess.
 
@@ -46,7 +48,7 @@ Make the smallest change that turns the repro green. Deviation rules:
 
 ## Step 4: Close-out
 
-- Check off any acceptance criteria in the issue body that the fix satisfies (`gh issue edit <NUMBER> --repo {{REPO_OWNER}}/{{REPO_NAME}} --body "<updated body>"`)
+- Check off any acceptance criteria in the issue body that the fix satisfies (`gh issue edit <NUMBER> --repo "$REPO" --body "<updated body>"`)
 - Comment the repro + fix summary: what reproduced it, root cause (file:line), what changed, proof it's dead
 - **Leave the issue OPEN** — only `/commit` closes issues.
 - Hand off to `/commit` with a `fix:` tag.

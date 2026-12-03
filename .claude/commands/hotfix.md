@@ -5,6 +5,8 @@ argument-hint: [issue-number-or-description]
 
 # Hotfix: Ship the Fix Fast
 
+> Repo and board values (`$REPO`, `$OWNER`, `$REPO_NAME`, `$PROJECT_NUMBER`) come from `.claude/project.env`: start each shell call that uses them with `. .claude/project.env &&`.
+
 ## Target
 
 $ARGUMENTS
@@ -19,7 +21,7 @@ Production-impacting breakage where speed beats ceremony: something is broken *n
 
 If the argument is (or references) an existing GitHub issue:
 
-- Read the issue body: `gh issue view <NUMBER> --repo nicholasmartin/claude-workflow-template`
+- Read the issue body: `gh issue view <NUMBER> --repo "$REPO"`
 - Move the board item to "In Progress": `./.claude/scripts/move-issue.sh <NUMBER> "In Progress"`
 - Claim the issue for this session: `./.claude/scripts/claim-issue.sh <NUMBER> claim` (auto-detects the worktree; `main` in the main checkout). On `CLAIM COLLISION` (exit 3), stop and ask the user.
 

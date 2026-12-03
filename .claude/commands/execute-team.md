@@ -6,6 +6,8 @@ disable-model-invocation: true
 
 # Execute Team: Build from a Plan with an Agent Team
 
+> Repo and board values (`$REPO`, `$OWNER`, `$REPO_NAME`, `$PROJECT_NUMBER`) come from `.claude/project.env`: start each shell call that uses them with `. .claude/project.env &&`.
+
 This is the multi-agent counterpart to `/execute`. It fills the same lifecycle slot
 — consume a plan, produce a built and validated feature with the GitHub board kept
 in sync — but instead of one agent working sequentially, a **lead** coordinates
@@ -33,7 +35,7 @@ for this workflow: board lifecycle baked in, and contracts sourced from the plan
 Before building, wire this run into the board (same as `/execute`):
 
 - Ask which issue this plan implements, if it isn't obvious from the plan.
-- Read it: `gh issue view <NUMBER> --repo nicholasmartin/claude-workflow-template`
+- Read it: `gh issue view <NUMBER> --repo "$REPO"`
 - Move the board item to "In Progress": `./.claude/scripts/move-issue.sh <NUMBER> "In Progress"`
 - Claim the issue for this session: `./.claude/scripts/claim-issue.sh <NUMBER> claim` (auto-detects the worktree; `main` in the main checkout). On `CLAIM COLLISION` (exit 3), stop and ask the user. The claim is parent-only — sub-issues are never claimed separately.
 - **Sub-issue map:** load the plan's `## TASK SUB-ISSUES` table (same rules as `/execute` Step 0). The LEAD owns the sub-issue lifecycle: move each sub-issue to "In Progress" when the agent owning its mapped tasks starts them, and — once those tasks validate and verify — tick its AC, comment, and move it to "In Review" (`move-issue.sh`). Never bulk-move; skip `type:ops` rows (operator work, reported as outstanding).
@@ -185,9 +187,9 @@ with the specific issue, and re-validate.
 Same close-out as `/execute`:
 
 - Check off satisfied acceptance criteria in the issue body
-  (`gh issue edit <NUMBER> --repo nicholasmartin/claude-workflow-template --body "<updated body>"`).
+  (`gh issue edit <NUMBER> --repo "$REPO" --body "<updated body>"`).
 - Comment a summary of what each agent built
-  (`gh issue comment <NUMBER> --repo nicholasmartin/claude-workflow-template --body "..."`).
+  (`gh issue comment <NUMBER> --repo "$REPO" --body "..."`).
 - Leave the issue **open** — run `/commit` to commit the code and close it.
 
 ## Definition of Done

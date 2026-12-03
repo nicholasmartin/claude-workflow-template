@@ -4,6 +4,8 @@ description: "Create comprehensive feature plan with deep codebase analysis and 
 
 # Plan a new task
 
+> Repo and board values (`$REPO`, `$OWNER`, `$REPO_NAME`, `$PROJECT_NUMBER`) come from `.claude/project.env`: start each shell call that uses them with `. .claude/project.env &&`.
+
 ## Feature: $ARGUMENTS
 
 ## Mission
@@ -19,8 +21,8 @@ Transform a feature request into a **comprehensive implementation plan** through
 ### Phase 0: Project Board & PRD Context
 
 - Fetch open issues and project board state:
-  - `gh issue list --repo nicholasmartin/claude-workflow-template --state open --json number,title,labels,state --limit 50`
-  - `gh project item-list 18 --owner @me --format json`
+  - `gh issue list --repo "$REPO" --state open --json number,title,labels,state --limit 50`
+  - `gh project item-list "$PROJECT_NUMBER" --owner @me --format json`
 - Check if a GitHub issue already exists for this feature
 - Read the PRD at `.claude/PRD.md` (the standard location). If it doesn't exist, search for PRDs in common locations (`docs/`, project root) and tell the user: "No PRD found at `.claude/PRD.md`. I found `{path}` — run `/create-prd` to create the standard PRD from it."
 - Identify where the requested feature sits in the project roadmap (which phase, which item)

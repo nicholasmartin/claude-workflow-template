@@ -24,6 +24,7 @@ This document defines how Claude Workflow Template manages work through GitHub I
 - **Project:** Claude Workflow Template Roadmap (#18)
 - **Project ID:** `PVT_kwHOAC3aXM4BdVs6`
 - **Repo:** `nicholasmartin/claude-workflow-template`
+- **Config file:** `.claude/project.env` holds the repo, owner, project number and the board and field ids below, plus the branch and closing settings (plain `KEY=value`, committed, ids and settings only, never secrets). The shell scripts source it through `.claude/scripts/project-env.sh` and the Node scripts read it through `project-config.mjs`; both fall back to the init-time values when the file is missing. Slash commands write `$REPO`, `$OWNER`, `$REPO_NAME` and `$PROJECT_NUMBER` and start each shell call that uses them with `. .claude/project.env &&`. Change an id there, not in a script; keep this section and the fallbacks in step with it.
 
 ### Custom Fields
 
@@ -204,14 +205,14 @@ Before creating any issue, always run these checks:
 1. **Search for duplicates.** Query open issues for overlapping scope:
 
    ```bash
-   gh issue list --repo nicholasmartin/claude-workflow-template --state open --json number,title,labels --limit 200 --jq '.[] | "#\(.number): \(.title)"'
+   . .claude/project.env && gh issue list --repo "$REPO" --state open --json number,title,labels --limit 200 --jq '.[] | "#\(.number): \(.title)"'
    ```
 
    If an existing issue covers the same work, update it instead of creating a new one.
 
 2. **Find the parent epic.** If the work belongs to a phase or epic, query its sub-issues to confirm the issue doesn't already exist there:
    ```bash
-   gh api graphql -f query='query { repository(owner: "nicholasmartin", name: "claude-workflow-template") { issue(number: EPIC_NUM) { subIssues(first: 50) { nodes { number title } } } } }' --jq '.data.repository.issue.subIssues.nodes[]'
+   . .claude/project.env && gh api graphql -f owner="$OWNER" -f name="$REPO_NAME" -f query='query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { issue(number: EPIC_NUM) { subIssues(first: 50) { nodes { number title } } } } }' --jq '.data.repository.issue.subIssues.nodes[]'
    ```
 
 ### The canonical path: create-issue.sh
@@ -234,7 +235,7 @@ Rules the script enforces (and that still apply if an issue is ever created manu
 
 ### Field IDs Reference
 
-<!-- These IDs are populated by /init-project during setup -->
+<!-- These IDs are populated by /init-project during setup. The scripts read them from .claude/project.env; this table mirrors it. -->
 
 | Field    | Field ID                         | Option IDs                                                   |
 | -------- | -------------------------------- | ------------------------------------------------------------ |

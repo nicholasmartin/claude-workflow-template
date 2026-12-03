@@ -321,7 +321,17 @@ Now replace all `{{PLACEHOLDER}}` values in the workflow files with the real IDs
 
 ### Files to update with real values:
 
-1. **`.claude/workflow.md`** - Replace all `{{...}}` placeholders:
+1. **`.claude/project.env`** - the one config file every script, command and
+   hook reads. Replace every `{{...}}` value in it (same names as below; the
+   keys drop the `_ID` suffix, e.g. `STATUS_BACKLOG={{STATUS_BACKLOG_ID}}`).
+   Then copy the same values into the fallbacks at the top of
+   `.claude/scripts/project-env.sh` and in `DEFAULTS` of
+   `.claude/scripts/project-config.mjs` (used only when `project.env` is
+   missing; keep them equal to the file). Plain `KEY=value`: no spaces around
+   `=`, no quotes, lists comma-separated. Ids and settings only, never
+   secrets: it is committed.
+
+2. **`.claude/workflow.md`** - Replace all `{{...}}` placeholders:
    - `{{PROJECT_NAME}}` with the project name
    - `{{REPO_OWNER}}` with the repo owner
    - `{{REPO_NAME}}` with the repo name
@@ -336,12 +346,11 @@ Now replace all `{{PLACEHOLDER}}` values in the workflow files with the real IDs
    - `{{PRIORITY_FIELD_ID}}` with the Priority field ID
    - `{{PRIORITY_LOW_ID}}`, `{{PRIORITY_MEDIUM_ID}}`, `{{PRIORITY_HIGH_ID}}`, `{{PRIORITY_CRITICAL_ID}}`
 
-2. **All `.claude/commands/*.md`** files - Replace:
-   - `{{REPO_OWNER}}/{{REPO_NAME}}` with actual repo path
-   - `{{PROJECT_NUMBER}}` with actual number
-   - `{{PROJECT_ID}}` with actual ID
+3. **`.claude/skills/workflow/SKILL.md`** - Replace the same placeholders.
 
-3. **`.claude/skills/workflow/SKILL.md`** - Replace same placeholders
+The slash commands and the board scripts carry no placeholders: they read
+`$REPO`, `$OWNER`, `$REPO_NAME`, `$PROJECT_NUMBER` and the field ids from
+`.claude/project.env` at run time.
 
 ### Validation hooks (ship with the template — no placeholders to fill)
 
@@ -542,6 +551,9 @@ gh label list --repo $REPO --json name
 
 # Verify workflow.md has no remaining placeholders
 grep -c '{{' .claude/workflow.md && echo "ERROR: Unresolved placeholders" || echo "OK: All placeholders resolved"
+
+# Verify the project config and its fallbacks are filled
+grep -l '{{' .claude/project.env .claude/scripts/project-env.sh .claude/scripts/project-config.mjs && echo "ERROR: Unresolved placeholders in project config" || echo "OK: project config filled"
 
 # Verify commands have no remaining placeholders
 grep -rc '{{' .claude/commands/ && echo "ERROR: Unresolved placeholders in commands" || echo "OK: All command placeholders resolved"

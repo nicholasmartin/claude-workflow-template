@@ -6,6 +6,8 @@ disable-model-invocation: true
 
 # Execute Isolated: Run a Plan in a Git Worktree
 
+> Repo and board values (`$REPO`, `$OWNER`, `$REPO_NAME`, `$PROJECT_NUMBER`) come from `.claude/project.env`: start each shell call that uses them with `. .claude/project.env &&`.
+
 This command works in a **git worktree** using the `EnterWorktree` tool. It is the
 isolation envelope around the existing executors: the same flow as `/execute` (or
 `/execute-team`), but in a fresh checkout under `.claude/worktrees/<name>/` — the
@@ -45,7 +47,7 @@ verbatim from what you read in this step before executing anything.
 ## Step 3: Link to GitHub Issue → In Progress
 
 - Ask the user which GitHub issue this plan implements (if not obvious from the plan)
-- Read the issue body: `gh issue view <NUMBER> --repo nicholasmartin/claude-workflow-template`
+- Read the issue body: `gh issue view <NUMBER> --repo "$REPO"`
 - Move the board item to "In Progress": `./.claude/scripts/move-issue.sh <NUMBER> "In Progress"`
 - Claim the issue for this run's worktree: `./.claude/scripts/claim-issue.sh <NUMBER> claim <slug>`
   — the same plan-filename slug Step 4 passes to `EnterWorktree`. On `CLAIM

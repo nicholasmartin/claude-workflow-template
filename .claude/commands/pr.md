@@ -5,6 +5,8 @@ argument-hint: [--reviewer <handles>] [--draft]
 
 # PR: Open a Pull Request for the Current Branch
 
+> Repo and board values (`$REPO`, `$OWNER`, `$REPO_NAME`, `$PROJECT_NUMBER`) come from `.claude/project.env`: start each shell call that uses them with `. .claude/project.env &&`.
+
 Push the current branch and open a pull request against the default branch —
 the **remote ending** of the ship layer (see workflow.md §5). Use it when the
 repo requires review, or when someone else merges.
@@ -123,7 +125,7 @@ gh pr view --web
 
 ```bash
 ./.claude/scripts/move-issue.sh <issue-number> "In Review"
-gh issue comment <issue-number> --repo nicholasmartin/claude-workflow-template --body "PR opened: <pr-url>"
+gh issue comment <issue-number> --repo "$REPO" --body "PR opened: <pr-url>"
 ```
 
 Skip silently if no issue was identified in Step 3.
