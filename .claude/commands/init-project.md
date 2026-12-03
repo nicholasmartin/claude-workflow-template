@@ -362,7 +362,7 @@ The slash commands and the board scripts carry no placeholders: they read
 - **post-edit-lint.sh** (PostToolUse) — advisory single-file lint after every Write/Edit
 - **stop-validate.sh** (Stop) — blocking validation battery before a turn may end
 - **pre-commit-scan.sh** — staged-file placeholder scan invoked by `/commit`
-- **git-guard.py** (PreToolUse on Bash, needs `python3`) — blocks a commit that would carry a secret, force pushes, pushes to a release branch and deleting a protected branch. Set `PROTECTED_BRANCHES` and `RELEASE_BRANCHES` in `.claude/project.env` (defaults: `main,master` and none)
+- **git-guard.py** (PreToolUse on Bash, needs `python3`): blocks a commit that would carry a secret, force pushes, pushes to a release branch and deleting a protected branch. Set `PROTECTED_BRANCHES` and `RELEASE_BRANCHES` in `.claude/project.env` (defaults: `main,master` and none)
 
 Tell the user: **the first time a hook fires, Claude Code asks for one-time approval of project hooks — this is expected; approve it.** Hooks detect project tooling (eslint, tsc) and silently no-op when a tool isn't present, so they are safe on any stack. Projects can extend the Stop battery by creating `.claude/hooks/validate-local.sh` (see workflow.md § Hook Layer).
 
