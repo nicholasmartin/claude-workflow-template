@@ -163,6 +163,9 @@ Labels categorize issues for filtering. Applied to individual issues, not epics.
    v
 5. THE SHIP STEP (branch work only) — pick per branch, at ship time:
 
+   /ship (the whole chain)          /commit + /merge Steps 1-6 + the project's
+                                    post-merge steps + cleanup, ends at the
+                                    local default branch
    /merge (local ending)            Lands the branch on the default branch
    - branch-protection guard        (protected -> redirected to /pr)
    - git merge --no-ff, never pushes (test locally, push when ready)
@@ -346,9 +349,9 @@ Each slash command interacts with GitHub in specific ways:
 ### /execute-team
 
 - **Reads:** Plan file (passed as argument), especially its Integration Contracts section
-- **Spawns:** teammate agents (2–5) via the experimental agent-teams feature (`CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS`) — the lead distributes contract slices and coordinates; falls back to `/execute` with a clear message when the flag is unset (see section 9, Subagent Layer)
+- **Spawns:** teammate agents (2–5) via the experimental agent-teams feature (`CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS`) — the lead distributes contract slices and coordinates; falls back to `/execute` with a clear message when the flag is unset, which is the default: turning it on is a settings change the user makes. Several unrelated issues at once go through `/execute-isolated` instead, one worktree each (see section 9, Subagent Layer)
 - **Updates:** Moves the feature issue to "In Progress" via `move-issue.sh`, claims it (parent-only, `claim-issue.sh` — see section 10); the lead drives the same sub-issue lifecycle as `/execute` (In Progress on pickup, AC + "In Review" on verification, `type:ops` skipped)
-- **Post-execution:** Comments a per-agent summary; leaves the issue open — closing happens at the ship step (see section 5)
+- **Post-execution:** Comments a per-agent summary; leaves the issue open; it closes when the work lands on the default branch (section 5, the closing rule)
 
 ### /execute-isolated
 
@@ -363,12 +366,15 @@ Each slash command interacts with GitHub in specific ways:
 - **Reads:** Issue body, if an issue number was given (an issue is optional — never created)
 - **Updates:** Moves board item **Status** to "In Progress" via `move-issue.sh` — Status only, never the Phase field; claims the issue (`claim-issue.sh` — see section 10)
 - **No plan file, no subagents:** speed-first single agent; hands off to `/commit` with a `fix:` tag
+- **Plan first (`--plan`, or when asked):** writes `.agents/plans/hotfix-<slug>.md` (at most 40 lines: broken, root cause, fix, risk, validation) and stops; no board writes, no subagents
+- **Manual only** (`disable-model-invocation`): a hotfix is the user's call
 
 ### /bug
 
 - **Reads:** Issue body **and comments** (`gh issue view --comments`) — the issue is the repro source
 - **Contract:** a failing repro (test, or recorded manual repro) must exist **before** any fix is applied
-- **Updates:** Moves board item to "In Progress" via `move-issue.sh`, claims the issue (`claim-issue.sh` — see section 10), checks off satisfied AC, comments repro + fix summary; leaves the issue open for `/commit`
+- **Updates:** Moves board item to "In Progress" via `move-issue.sh`, claims the issue (`claim-issue.sh` — see section 10), checks off satisfied AC, comments repro + fix summary; leaves the issue open (it closes when the fix lands on the default branch)
+- **Plan first (`--plan`, or when asked):** writes `.agents/plans/bug-<issue>-<slug>.md` (at most 80 lines, task 1 is always the failing test) and stops; no board writes; at most one `Explore` scout, stated
 
 ### /chore
 
@@ -400,6 +406,12 @@ Each slash command interacts with GitHub in specific ways:
 - **Updates:** ticks the AC the branch meets, then `close-issue.sh <N> <merge-sha>` (section 5, the closing rule): landing comment, sub-issue sweep, parent close when all subs are closed + DoD ticked, board → Done, claim release; open `type:ops` sub-issues correctly keep the parent open; issues with the close-after-push label stay open until the push. The parents and epics it lists are offered to the user (DoD shown first)
 - **Never:** auto-resolves conflicts, force-pushes, or deletes branches/worktrees without an explicit yes (default: keep — `/continue` GCs later)
 
+### /ship
+
+- **Does:** the usual end of a branch in one command, ending at the local default branch: commit what is here (follows `/commit`), land the branch (follows `/merge` Steps 1 to 6), run the project's own post-merge steps when its `CLAUDE.md` names any (code generation, a dev schema push), remove the landed worktree and branch, offer to delete other merged branches, then report where things are and what is still open
+- **Differs from /merge:** cleanup is the default (`--keep` to keep). The close-out is the same `close-issue.sh`, so issues with the close-after-push label stay open until the push here too
+- **Never:** pushes, releases, forces anything, or touches other worktrees. Manual only (`disable-model-invocation`)
+
 ### /pr
 
 - **Reads:** current branch state; the issue the branch implements (plan file or ask)
@@ -411,12 +423,18 @@ Each slash command interacts with GitHub in specific ways:
 
 - **Reads:** Project board state, open issues, git status + `git worktree list` + a **merged-PR probe** over local branches (auto-gathered via `.claude/scripts/board-state.sh` + inline bash)
 - **Reconciles (Step 2):** for each local branch whose PR merged upstream: pulls the default branch, runs `close-issue.sh <N> <merge-sha>` (always, even when `Closes #N` already closed the issue; `--after-push` for an issue with the close-after-push label, since a merged PR is on the remote): sub-issue sweep, board → Done, claim release, a parent with open `type:ops` sub-issues stays open and is reported; then **stack-aware** branch GC: never deletes a branch with local descendants (offers `git rebase --onto` instead); otherwise consent-gated `git branch -D` (squash-merges defeat `-d`; the PR's merged state is the authority), worktree removal first
-- **Purpose:** Resume work by showing current state and suggesting next tasks — claim-aware: surfaces `worktree:*` ownership, skips issues claimed by other sessions, flags stale claims (see section 10)
+- **Purpose:** Resume work by showing current state and suggesting next tasks. Claim-aware: surfaces `worktree:*` ownership, skips issues claimed by other sessions, flags stale claims (see section 10); reports the local commits waiting for a push
+- **`/continue status`:** the progress view (phase progress, board counts, claims, recently closed, up next, blockers, unpushed count) without the cleanup offers or the "what next" question
 
 ### /status
 
 - **Reads:** Project board state, open/closed issues, git log + `git worktree list` (auto-gathered via `.claude/scripts/board-state.sh` inline bash)
 - **Purpose:** Progress report across all phases, including session-claim ownership (report-only — see section 10)
+
+### /prime
+
+- **Reads:** `CLAUDE.md`, the list of `.claude/rules/` and `.claude/docs/`, branch, worktrees, recent log, the unpushed count, and `board-state.sh --summary` (status counts plus In Progress, In Review and Ready items; the full `board-state.sh` dump carries every issue body)
+- **Never:** lists every tracked file, reads the PRDs by default, or writes anything. Read-only; `/continue` is the full resume
 
 ### /create-prd
 
@@ -665,3 +683,18 @@ Use the `/workflow` skill when modifying this system. It ensures all related pie
 - Memory files
 
 Never update one piece in isolation. A workflow change typically touches 2-4 of these components.
+
+### Command frontmatter: quote anything YAML could misread
+
+The `description:` line is what Claude matches a request against, so write it
+around the phrases people actually type ("fix this bug", "ship it"), then say
+what the command does. Frontmatter is YAML, so:
+
+- **Never put `#` in an unquoted value.** A space followed by `#` starts a
+  comment and silently cuts the text: `description: Plan issue #12 ...` ends
+  after "issue". Write "issue N", or quote the whole value.
+- **Quote values that start with `[`, `{`, `"` or contain `: `.** An
+  unquoted `argument-hint: [path] [n]` is not valid YAML; write
+  `argument-hint: "[path] [n]"`.
+- Check after editing: `python3 -c "import yaml,sys; print(yaml.safe_load(open(sys.argv[1]).read().split('---')[1]))" .claude/commands/<name>.md`
+  shows exactly what the parser sees.

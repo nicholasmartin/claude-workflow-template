@@ -1,5 +1,5 @@
 ---
-description: "Create comprehensive feature plan with deep codebase analysis and research"
+description: Plan a feature with research before building - "plan this", "plan the feature", "write a plan for issue N", "how would we build this". Writes the plan file and creates the issue and sub-issues
 ---
 
 # Plan a new task
@@ -123,7 +123,7 @@ Required report format: exemplar files with line refs; exact validation commands
 - Design for extensibility and future modifications
 - Plan for backward compatibility if needed
 - Consider scalability implications
-- Decide the executor: single-domain plan → `/execute`; multi-component plan with a populated INTEGRATION CONTRACTS section → `/execute-team`. Record the choice and rationale in the plan's NOTES.
+- Decide the executor: single-domain plan → `/execute`; multi-component plan with a populated INTEGRATION CONTRACTS section → `/execute-team` only when the agent-teams setting (`CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS`) is on, otherwise `/execute`. Record the choice and rationale in the plan's NOTES.
 
 ### Phase 5: Plan Structure Generation
 

@@ -1,5 +1,5 @@
 ---
-description: Commit this session's work - "commit", "commit this", "save this as a commit". Comments progress on the issue; closes it only on the default branch
+description: Commit this session's work - "commit", "commit this", "commit what we have", "save this as a commit". Comments progress on the issue; closes it only on the default branch
 ---
 
 > Repo and board values (`$REPO`, `$OWNER`, `$REPO_NAME`, `$PROJECT_NUMBER`) come from `.claude/project.env`: start each shell call that uses them with `. .claude/project.env &&`.

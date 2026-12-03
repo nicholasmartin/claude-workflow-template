@@ -1,6 +1,6 @@
 ---
-description: Fix a reported bug with a failing-test-first workflow — issue body as context
-argument-hint: [issue-number]
+description: Fix a reported bug, failing test first - "fix this bug", "this is broken", "it still doesn't work", "repro and fix issue N", "plan the bug fix first". Reads the issue and its comments
+argument-hint: "[issue-number] [--plan]"
 ---
 
 # Bug: Reproduce, Then Fix
@@ -10,6 +10,28 @@ argument-hint: [issue-number]
 ## Target
 
 Issue: $ARGUMENTS
+
+## Plan first (only when asked, or `--plan`)
+
+Use this when the repro is unclear, the code area is unfamiliar, or the fix
+should be reviewed before it is made. It writes a plan and stops: no board
+writes, no claim, no code change.
+
+1. Read the full report: `gh issue view <NUMBER> --repo "$REPO" --comments`.
+2. Read the logs or stack traces the issue points at and the implicated code
+   paths. At most ONE `Explore` subagent, only if the area is genuinely
+   unfamiliar; say why, and make its prompt self-contained and read-only
+   (report only, no files).
+3. Write `.agents/plans/bug-<issue-number>-<kebab-slug>.md`, at most 80 lines:
+   - **Repro:** exact steps or inputs, observed vs expected
+   - **Root cause hypothesis:** file:line and the reasoning
+   - **Fix plan:** ordered tasks; task 1 is ALWAYS "write the failing test"
+     (or "record the red manual repro" when there is no test framework)
+   - **Observable truths:** 2 or 3 measurable outcomes that prove the bug is dead
+   - **Validation commands:** exact and non-interactive
+4. Hand off: this command without `--plan` (the normal path; Step 1's red
+   repro gate matches task 1), or `/execute <plan>` when the fix spans
+   several files or components.
 
 ## Step 0: Pull the context
 

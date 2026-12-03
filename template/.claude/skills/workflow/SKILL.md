@@ -30,6 +30,7 @@ Read all of these before making any changes:
    - `.claude/commands/execute-team.md`
    - `.claude/commands/execute-isolated.md`
    - `.claude/commands/merge.md`
+   - `.claude/commands/ship.md`
    - `.claude/commands/pr.md`
    - `.claude/commands/hotfix.md`
    - `.claude/commands/chore.md`
@@ -73,6 +74,7 @@ Map the change against all components. Check each box for components that need u
 - [ ] `.claude/commands/execute-team.md`
 - [ ] `.claude/commands/execute-isolated.md`
 - [ ] `.claude/commands/merge.md`
+- [ ] `.claude/commands/ship.md`
 - [ ] `.claude/commands/pr.md`
 - [ ] `.claude/commands/hotfix.md`
 - [ ] `.claude/commands/chore.md`
@@ -169,5 +171,6 @@ After implementing:
 - **Never change the claim convention (claim-issue.sh, worktree: labels) without updating workflow.md section 10, Coordination Layer** in the same change
 - **Never change the sub-issue AC model in one place only** — the plan's TASK SUB-ISSUES mapping table, sub-issues as acceptance-criteria carriers, the parent's thin Definition of Done, the `type:ops` operator convention, and the widened "In Review = done, not landed" status span `plan-feature.md`, `execute*.md`, `commit.md`, `merge.md`, `continue.md`, AND workflow.md §2/§3/§4/§5 together; a change to any one must update the rest
 - **Never change the closing rule in one place only.** It lives in `close-issue.mjs` and workflow.md §5 (The closing rule); `commit.md`, `merge.md`, `ship.md`, `continue.md`, the executor commands and the generated CLAUDE.md Issue Tracking section only point at it
+- **Never put `#` in an unquoted frontmatter value** (YAML reads it as a comment and cuts the text) and quote values starting with `[`; see workflow.md §13
 - **Test command syntax** by reading the updated command file and verifying `gh` commands reference valid field/option IDs
 - **Note UI-only changes** clearly, since views and automations can't be configured via API

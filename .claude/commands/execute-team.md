@@ -1,6 +1,6 @@
 ---
-description: Build a plan using a collaborating Claude Code agent team, with GitHub board tracking. Reads a plan path and optional team size, moves the issue to In Progress, has the lead author/distribute integration contracts, spawns agents to build in parallel, runs end-to-end validation, and hands off to /commit. Explicit invocation only.
-argument-hint: [path-to-plan] [num-agents]
+description: Build one multi-component plan with an experimental Claude Code agent team (needs the CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS setting; without it, it points at /execute). Explicit invocation only
+argument-hint: "[path-to-plan] [num-agents]"
 disable-model-invocation: true
 ---
 
@@ -16,12 +16,23 @@ several agents building different layers in parallel.
 Adapted from coleam00/context-engineering-intro `build-with-agent-team` (MIT), trimmed
 for this workflow: board lifecycle baked in, and contracts sourced from the plan.
 
+## Before you start: the agent-teams setting
+
+- **Agent teams are an experimental Claude Code feature.** This command needs
+  `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS` set (in `.claude/settings.json`
+  `env`, the user settings, or the shell). Without it, Step 1 stops and points
+  at `/execute`. Turning it on is the user's call: it is a settings change.
+- **Several unrelated issues at once** are not this command's job: run each
+  through `/execute-isolated` (its own worktree and branch) instead. This
+  command is for one plan whose components must be built in parallel against
+  shared contracts.
+
 ## When to use this vs /execute
 
 - **/execute** — one domain, sequential work, a plan a single agent can carry top to bottom.
 - **/execute-team** — multiple components that integrate across boundaries (e.g. frontend
-  + backend + database), buildable in parallel, where agents must agree on interfaces.
-  `/plan-feature` recommends which executor fits a given plan.
+  + backend + database), buildable in parallel, where agents must agree on interfaces,
+  and only with the agent-teams setting on. `/plan-feature` recommends which executor fits.
 
 ## Arguments
 

@@ -1,6 +1,6 @@
 ---
-description: Land the current feature branch on the default branch locally
-argument-hint: []
+description: Land the current branch on the local default branch and close its issues - "merge it", "land it", "merge to main" (or /ship for the whole chain). Never pushes
+argument-hint: "[]"
 disable-model-invocation: true
 ---
 
@@ -75,7 +75,7 @@ and the work on it.** If already in the main checkout, skip this step.
 
 - `git status --porcelain` — the main tree must be clean.
 - No other session is mid-merge: two parallel sessions must **serialize their
-  merges** — if another `/merge` or `/execute-isolated` session may be landing
+  merges** — if another `/merge`, `/ship` or `/execute-isolated` session may be landing
   right now, ask the user before proceeding.
 
 ## Step 5: Land

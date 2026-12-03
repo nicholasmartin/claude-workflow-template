@@ -1,5 +1,5 @@
 ---
-description: Create global rules (CLAUDE.md) from codebase analysis
+description: Generate CLAUDE.md from codebase analysis - "write the rules", "create CLAUDE.md", "analyze the codebase for conventions". Writes CLAUDE.md, no issues
 ---
 
 # Create Global Rules

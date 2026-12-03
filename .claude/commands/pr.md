@@ -1,6 +1,6 @@
 ---
-description: Push the current branch and open a pull request against the default branch
-argument-hint: [--reviewer <handles>] [--draft]
+description: Push the branch and open a pull request - "open a PR", "make a PR", "PR this". Moves the issue to In Review; never merges
+argument-hint: "[--reviewer <handles>] [--draft]"
 ---
 
 # PR: Open a Pull Request for the Current Branch

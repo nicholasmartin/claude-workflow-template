@@ -1,83 +1,74 @@
 ---
-description: Prime agent with codebase understanding
+description: Load project context at the start of a session - "prime", "get up to speed", "load the project", "orient yourself". Reads CLAUDE.md, recent history, branch, worktrees and board; read-only
 ---
 
 # Prime: Load Project Context
 
 ## Objective
 
-Build comprehensive understanding of the codebase by analyzing structure, documentation, and key files.
+Get oriented fast, without flooding the context. Read the rules that apply in
+every session, see what is happening right now, and know where to look for
+the rest. **This command is read-only: it never writes, commits, moves a board
+item or claims an issue.**
+
+It deliberately does not list every tracked file or read every PRD and doc.
+On a real project those cost tens of thousands of tokens and are partly
+stale. Read them only when a task needs them.
 
 ## Process
 
-### 1. Analyze Project Structure
+### 1. Read the rules
 
-List all tracked files:
-!`git ls-files`
+- `CLAUDE.md` at the repo root (already loaded in most sessions; skim it again
+  if not). It holds the layout, commands and project-wide rules.
+- `.claude/rules/*.md` load by themselves when you touch matching files. Do not
+  read them all now. List them so you know what exists:
+  !`ls .claude/rules 2>/dev/null || echo "no path-scoped rules"`
+- `.claude/docs/` holds reference docs with scout-friendly headers. List them;
+  read a header only when a task touches its topic:
+  !`ls .claude/docs 2>/dev/null || echo "no reference docs"`
 
-Show directory structure (use `tree` if installed, otherwise fall back to `find`):
+### 2. Current state (auto-gathered, read-only)
 
-- With `tree`: `tree -L 3 -I 'node_modules|__pycache__|.git|dist|build'`
-- Fallback (no `tree`): `find . -type d -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/dist/*' -not -path '*/build/*' -not -path '*/__pycache__/*' | head -50`
+Branch, working tree and worktrees:
+!`git branch --show-current; git status --short | head -20; git worktree list`
 
-### 2. Read Core Documentation
+Recent history on this branch:
+!`git log --oneline -15`
 
-- Read PRD files in `.claude/` directory
-- Read CLAUDE.md or similar global rules file
-- Read README files at project root and major directories
-- Note `.claude/docs/` contains reference docs with scout-friendly headers. Read headers to assess relevance, load full docs only if needed.
-- Note: For active work and issue tracking, use `/continue` instead
+What waits for a push:
+!`D=$(git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null | sed 's|^origin/||'); echo "local ${D:-default} ahead of the remote: $(git rev-list --first-parent --count "origin/${D:-main}..${D:-main}" 2>/dev/null || echo n/a)"`
 
-### 3. Identify Key Files
+Board (short view: counts, then In Progress, In Review and Ready with
+priority and claim):
+!`./.claude/scripts/board-state.sh --summary`
 
-Based on the structure, identify and read:
+### 3. Know where to look (read on demand, not now)
 
-- Main entry points (main.py, index.ts, app.py, etc.)
-- Core configuration files (pyproject.toml, package.json, tsconfig.json)
-- Key model/schema definitions
-- Important service or controller files
+| Need | Read |
+|---|---|
+| One area's conventions | the matching `.claude/rules/<area>.md` |
+| Product requirements | `.claude/PRD*.md`, only if a task needs them |
+| Active plans | `.agents/plans/` |
+| Board, commands, hooks, closing rule | `.claude/workflow.md` |
+| Reference docs | `.claude/docs/` (headers first) |
+| What shipped and why | `git log` and the issue |
 
-### 4. Understand Current State
-
-Check recent activity:
-!`git log -10 --oneline`
-
-Check current branch and status:
-!`git status`
+For a file search, use `git ls-files <dir>` or Grep on the folder you need,
+never a whole-repo listing.
 
 ## Output Report
 
-Provide a concise summary covering:
+Short and scannable, bullets only:
 
-### Project Overview
+- **Where we are:** branch, worktree, uncommitted files (if any)
+- **Recent focus:** what the last commits were about, in one or two lines
+- **Waiting:** local commits not yet pushed
+- **Board:** what is In Progress and In Review, and anything claimed by
+  another worktree
+- **Rules to keep in mind:** the two or three CLAUDE.md rules most likely to
+  matter for the work in front of us
+- **Next:** ask what to work on. For a full resume with suggested next tasks,
+  that is `/continue`.
 
-- Purpose and type of application
-- Primary technologies and frameworks
-- Current version/state
-
-### Architecture
-
-- Overall structure and organization
-- Key architectural patterns identified
-- Important directories and their purposes
-
-### Tech Stack
-
-- Languages and versions
-- Frameworks and major libraries
-- Build tools and package managers
-- Testing frameworks
-
-### Core Principles
-
-- Code style and conventions observed
-- Documentation standards
-- Testing approach
-
-### Current State
-
-- Active branch
-- Recent changes or development focus
-- Any immediate observations or concerns
-
-**Make this summary easy to scan - use bullet points and clear headers.**
+Do not write any file.

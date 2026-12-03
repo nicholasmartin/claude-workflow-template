@@ -1,6 +1,7 @@
 ---
-description: Speed-first fix for an urgent breakage — single agent, no plan ceremony, board Status only
-argument-hint: [issue-number-or-description]
+description: Urgent fix for something broken now, speed first - "production is broken", "hotfix this", "urgent fix", "the site is down". Single agent, no plan ceremony, board Status only
+argument-hint: "[issue-number-or-description] [--plan]"
+disable-model-invocation: true
 ---
 
 # Hotfix: Ship the Fix Fast
@@ -15,7 +16,26 @@ $ARGUMENTS
 
 Production-impacting breakage where speed beats ceremony: something is broken *now* and the fix path is clear. No plan file, no PRD lookup, no subagents — one agent, smallest correct fix, out the door.
 
-**Escalate if unclear:** if the root cause isn't obvious after a fast diagnosis, run `/plan-hotfix` first to pin it down — or `/bug` if a proper failing-test-first fix is warranted.
+**Escalate if unclear:** if the root cause isn't obvious after a fast
+diagnosis, plan first (below), or use `/bug` if a proper failing-test-first fix
+is warranted.
+
+## Plan first (only when asked, or `--plan`)
+
+Use this to pin the root cause down before shipping. It writes a tiny plan
+and stops: no subagents, no board writes, no code change.
+
+1. Read the report (`gh issue view <NUMBER> --repo "$REPO"`
+   for an issue number, otherwise the description given).
+2. Read only the directly implicated files. Follow the error to its source; no
+   codebase survey.
+3. Write `.agents/plans/hotfix-<kebab-slug>.md` with exactly five sections, at
+   most 40 lines: **What's broken** (symptom and evidence), **Root cause**
+   (file:line and the mechanism), **The fix**, **Risk** (what could regress and
+   how you would notice), **Validation** (1 to 3 exact commands). If it will
+   not fit in 40 lines, it is not a hotfix: say so and suggest `/execute` or
+   `/plan-feature`.
+4. Hand off: run this command again without `--plan` to ship it.
 
 ## Step 0: Link the issue (if one exists)
 

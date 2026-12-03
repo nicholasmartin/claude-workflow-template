@@ -1,6 +1,6 @@
 ---
 description: Minimal bug-fix plan from repro and logs — failing-test-first task order
-argument-hint: [issue-number]
+argument-hint: "[issue-number]"
 ---
 
 # Plan Bug: Repro → Root Cause → Fix Plan

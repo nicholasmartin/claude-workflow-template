@@ -1,5 +1,6 @@
 ---
-description: Initialize project workflow with GitHub Project board and all configuration
+description: Set up the workflow in a new repo - board, fields, labels, project.env, scripts, CLAUDE.md. Explicit invocation only
+disable-model-invocation: true
 ---
 
 # Initialize Project Workflow
@@ -143,7 +144,7 @@ test -f CLAUDE.md && echo "  CLAUDE.md: EXISTS (will be regenerated)" || echo " 
 test -f .claude/workflow.md && echo "  .claude/workflow.md: EXISTS" || echo "  .claude/workflow.md: not found"
 
 # Commands - check if any custom commands exist that would be overwritten
-for cmd in commit continue execute execute-team execute-isolated hotfix chore bug plan-feature plan-hotfix plan-bug status create-prd create-rules prime; do
+for cmd in commit continue execute execute-team execute-isolated merge ship pr hotfix chore bug plan-feature plan-hotfix plan-bug status create-prd create-rules prime; do
   test -f ".claude/commands/$cmd.md" && echo "  .claude/commands/$cmd.md: EXISTS"
 done
 
@@ -606,6 +607,7 @@ Report to the user:
 - /plan-feature  - Plan a feature
 - /execute       - Implement a plan
 - /commit        - Commit with issue tracking
+- /ship          - Commit, land, clean up in one go (ship step)
 - /merge         - Land a feature branch locally (ship step)
 - /pr            - Open a pull request (ship step)
 - /continue      - Resume next session

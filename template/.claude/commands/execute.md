@@ -1,6 +1,6 @@
 ---
-description: Execute an implementation plan
-argument-hint: [path-to-plan]
+description: Build from a plan file - "execute the plan", "build it", "implement this plan", "go ahead and build". Moves the issue to In Progress, runs task verifiers, never closes issues
+argument-hint: "[path-to-plan]"
 ---
 
 # Execute: Implement from Plan

@@ -1,6 +1,6 @@
 ---
 description: Minimal hotfix plan — what's broken, what's the fix, ship it
-argument-hint: [issue-number-or-description]
+argument-hint: "[issue-number-or-description]"
 ---
 
 # Plan Hotfix: Broken → Fix → Ship

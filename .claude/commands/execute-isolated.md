@@ -1,6 +1,6 @@
 ---
-description: Execute an implementation plan inside an isolated git worktree
-argument-hint: [path-to-plan]
+description: Build a plan inside its own git worktree - "execute in a worktree", "build it isolated", "run this in parallel". Ends at the commit seam; land with /merge, /ship or /pr
+argument-hint: "[path-to-plan]"
 disable-model-invocation: true
 ---
 
